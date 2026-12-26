@@ -1046,15 +1046,12 @@ public struct ContentView: View {
     private func handleScanTap() async {
         guard !isScanning else { return }
 
-        let widePreset: ZoomPreset = cameraManager.capabilities.hasUltraWide ? .zeroPointFive : .one
-        if cameraManager.activeZoom != widePreset {
+        if framingState.phase.zoomedTarget != nil {
             framingState.reset()
             cameraManager.stopSubjectTracking()
             lastLockedRectForReveal = nil
             preZoomWideSnapshot = nil
             scanCache.invalidate()
-            cameraManager.setZoom(widePreset)
-            try? await Task.sleep(for: .milliseconds(280))
         }
 
         if ScanCache.shouldInvalidate(angularDeltaDegrees: motionTracker.angularDeltaDegrees()) {
