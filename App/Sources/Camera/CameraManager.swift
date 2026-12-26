@@ -834,6 +834,7 @@ public final class CameraManager {
     public private(set) var liveExposureBias: Float = 0.0
     public private(set) var isAEAFLocked: Bool = false
     public private(set) var isManualExposureActive: Bool = false
+    public private(set) var supportsManualExposure: Bool = false
     public private(set) var minSupportedISO: Float = 32
     public private(set) var maxSupportedISO: Float = 3200
     public private(set) var minSupportedShutterSeconds: Double = 1.0 / 4000.0
@@ -1435,6 +1436,11 @@ public final class CameraManager {
 
     public func setManualExposure(iso: Float?, shutterSeconds: Double?) {
         guard let device = activeDevice else { return }
+        guard device.isExposureModeSupported(.custom) else {
+            isManualExposureActive = false
+            errorMessage = "Manual ISO/Shutter isn't supported in multi-lens mode. Tap viewfinder and drag sun for EV."
+            return
+        }
         let clampedISO = min(max(iso ?? Float(liveISO), minSupportedISO), maxSupportedISO)
         let clampedSecs = min(max(shutterSeconds ?? liveShutterSeconds, minSupportedShutterSeconds), maxSupportedShutterSeconds)
         liveISO = Int(clampedISO.rounded())
@@ -1452,6 +1458,7 @@ public final class CameraManager {
                     self.pendingExposureUpdates = max(0, self.pendingExposureUpdates - 1)
                 }
             }
+            guard device.isExposureModeSupported(.custom) else { return }
             do {
                 try device.lockForConfiguration()
                 defer { device.unlockForConfiguration() }
@@ -1460,7 +1467,11 @@ public final class CameraManager {
                 let minD = CMTimeGetSeconds(format.minExposureDuration)
                 let maxD = CMTimeGetSeconds(format.maxExposureDuration)
                 let safeSecs = min(max(clampedSecs, minD), maxD)
-                let duration = CMTimeMakeWithSeconds(safeSecs, preferredTimescale: 1_000_000_000)
+                let rawDuration = CMTimeMakeWithSeconds(safeSecs, preferredTimescale: 1_000_000_000)
+                let duration = CMTimeClampToRange(
+                    rawDuration,
+                    range: CMTimeRange(start: format.minExposureDuration, end: format.maxExposureDuration)
+                )
                 device.setExposureModeCustom(duration: duration, iso: safeISO)
             } catch {
                 // Ignore transient manual exposure failure
