@@ -13,7 +13,7 @@ swift test --package-path Packages/VivekcamCore --sanitize=thread
 
 echo ""
 echo "=== 3/4: Xcode Static Analyzer & Strict Swift 6 Build ==="
-xcodebuild -project Vivekcam.xcodeproj -scheme Vivekcam \
+xcodebuild -project Sightline.xcodeproj -scheme Sightline \
   -destination 'generic/platform=iOS' \
   CODE_SIGNING_ALLOWED=NO \
   analyze build | tail -n 20
@@ -27,7 +27,7 @@ else
 fi
 
 if command -v periphery >/dev/null 2>&1; then
-  periphery scan --project Vivekcam.xcodeproj --schemes Vivekcam
+  periphery scan --project Sightline.xcodeproj --schemes Sightline
 else
   echo "periphery not installed locally (optional dead-code scanner)."
 fi

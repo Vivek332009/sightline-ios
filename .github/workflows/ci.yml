@@ -1,0 +1,42 @@
+name: Sightline CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  core-tests:
+    name: Core Package Tests & TSan
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run VivekcamCore tests
+        run: swift test --package-path Packages/VivekcamCore
+
+      - name: Run VivekcamCore tests with Thread Sanitizer
+        run: swift test --package-path Packages/VivekcamCore --sanitize=thread
+
+  ios-build-and-lint:
+    name: SwiftLint & iOS App Check
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run SwiftLint (if App/Sources present)
+        run: |
+          if [ -d "App/Sources" ] && command -v swiftlint >/dev/null 2>&1; then
+            swiftlint lint --config .swiftlint.yml
+          else
+            echo "Skipping full-app lint until App/Sources is pushed."
+          fi
+
+      - name: Build & Static Analyze iOS App (if App/Sources present)
+        run: |
+          if [ -d "App/Sources" ]; then
+            xcodebuild -project Sightline.xcodeproj -scheme Sightline -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO clean analyze build
+          else
+            echo "Skipping iOS app build until App/Sources is pushed."
+          fi

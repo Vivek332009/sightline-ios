@@ -1,4 +1,4 @@
-name: Vivekcam
+name: Sightline
 options:
   bundleIdPrefix: com.vivekkemekar
   deploymentTarget:
@@ -10,7 +10,7 @@ packages:
     path: Packages/VivekcamCore
 
 targets:
-  Vivekcam:
+  Sightline:
     type: application
     platform: iOS
     deploymentTarget: "18.0"
@@ -22,8 +22,8 @@ targets:
       - package: VivekcamCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.vivekcam
-        PRODUCT_NAME: Vivekcam
+        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.sightline
+        PRODUCT_NAME: Sightline
         INFOPLIST_FILE: App/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         SWIFT_VERSION: "6.0"
@@ -33,53 +33,53 @@ targets:
         SUPPORTS_MACCATALYST: "NO"
         CODE_SIGN_STYLE: Automatic
 
-  VivekcamTests:
+  SightlineTests:
     type: bundle.unit-test
     platform: iOS
     deploymentTarget: "18.0"
     sources:
       - path: App/Tests
     dependencies:
-      - target: Vivekcam
+      - target: Sightline
       - package: VivekcamCore
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.vivekcam.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.sightline.tests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Vivekcam.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Vivekcam"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sightline.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Sightline"
         BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_STYLE: Automatic
 
-  VivekcamUITests:
+  SightlineUITests:
     type: bundle.ui-testing
     platform: iOS
     deploymentTarget: "18.0"
     sources:
       - path: App/UITests
     dependencies:
-      - target: Vivekcam
+      - target: Sightline
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.vivekcam.uitests
+        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.sightline.uitests
         GENERATE_INFOPLIST_FILE: YES
         SWIFT_VERSION: "6.0"
         SWIFT_STRICT_CONCURRENCY: complete
-        TEST_TARGET_NAME: Vivekcam
+        TEST_TARGET_NAME: Sightline
         CODE_SIGN_STYLE: Automatic
 
 schemes:
-  Vivekcam:
+  Sightline:
     build:
       targets:
-        Vivekcam: all
-        VivekcamTests: [test]
-        VivekcamUITests: [test]
+        Sightline: all
+        SightlineTests: [test]
+        SightlineUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
-        - VivekcamTests
-        - VivekcamUITests
+        - SightlineTests
+        - SightlineUITests

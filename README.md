@@ -1,6 +1,6 @@
 # Sightline
 
-Free, open-source native iOS 18+ camera & framing app for iPhone (built for **iPhone 17** and compatible with any iOS 18+ iPhone; project/package folder remains `Vivekcam`).
+Free, open-source native iOS 18+ camera & framing app for iPhone (built for **iPhone 17** and compatible with any iOS 18+ iPhone).
 
 ## Features
 - **True `0.5x`–`8x` Multi-Lens Camera:** Discovers triple/dual-wide virtual cameras (`AVFoundation`) and maps `.5x` ultra-wide through `8x` safely based on device capabilities.
@@ -11,20 +11,31 @@ Free, open-source native iOS 18+ camera & framing app for iPhone (built for **iP
 
 ---
 
-## Setup & Run on iPhone 17 (Free Signing / SideStore)
+## How to Download & Install (Free, iOS 18+)
 
-1. **Install Xcode** from the Mac App Store (required once to build iOS apps).
-2. **Generate `Vivekcam.xcodeproj`:**
+### Option 1: Directly on iPhone (Using SideStore or AltStore)
+> **Note:** SideStore and AltStore are **not** on the Apple App Store. Install SideStore/AltStore **once** from their official website using a Mac or Windows PC; after that, you can install and refresh Sightline directly on your iPhone without a computer.
+
+1. **One-time setup:** Follow the guide at **[sidestore.io](https://sidestore.io/)** (recommended) or **[altstore.io](https://altstore.io/)** to install SideStore/AltStore on your iPhone.
+2. **One-tap download:** Tap **[Download Sightline.ipa](https://github.com/Vivek332009/sightline-ios/releases/latest/download/Sightline.ipa)** on your iPhone in Safari.
+3. **Install:** Open the **Files** app → tap `Sightline.ipa` → Share → open in **SideStore** (or **AltStore**).
+4. **Trust & Open:** Go to **Settings → General → VPN & Device Management**, trust your Apple ID, and launch **Sightline**.
+
+### Option 2: From Mac using Xcode (For Developers)
+
+1. **Install Xcode 16+** from the Mac App Store and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+2. **Clone & Generate `Sightline.xcodeproj`:**
    ```bash
+   git clone https://github.com/Vivek332009/sightline-ios.git
+   cd sightline-ios
    ./setup_xcode.sh
+   open Sightline.xcodeproj
    ```
 3. **Sign & Run:**
-   - Open `Vivekcam.xcodeproj` in Xcode.
-   - Select the `Vivekcam` target → **Signing & Capabilities** → pick your free Apple ID **Personal Team**.
-   - Connect your **iPhone 17** via USB (or enable Wi-Fi debugging), trust your developer certificate in **Settings → General → VPN & Device Management**, and press **Cmd+R**.
-   - *(Tip: Free personal-team signatures expire every 7 days unless refreshed from Xcode over Wi-Fi (`Window → Devices and Simulators → Connect via network`) or automatically over Wi-Fi using **SideStore**.)*
-4. **Quick Launch via iPhone 17 Action Button:**
-   - Open **Settings → Action Button → Shortcut → Open App → Sightline** so one press launches Sightline like the stock Camera.
+   - Select the **Sightline** target → **Signing & Capabilities** → pick your free Apple ID **Personal Team**.
+   - Connect your **iPhone** via USB (or Wi-Fi debugging), trust your developer certificate in **Settings → General → VPN & Device Management**, and press **Cmd + R**.
+4. **Quick Launch via iPhone Action Button:**
+   - Open **Settings → Action Button → Shortcut → Open App → Sightline**.
 
 ---
 

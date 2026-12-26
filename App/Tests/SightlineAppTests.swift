@@ -1,7 +1,7 @@
 import XCTest
 import UIKit
 import VivekcamCore
-@testable import Vivekcam
+@testable import Sightline
 
 @MainActor
 final class SightlineAppTests: XCTestCase {

@@ -23,4 +23,4 @@ else
 fi
 
 "$XCODEGEN_BIN" generate
-echo "Generated Vivekcam.xcodeproj! Open it with: open Vivekcam.xcodeproj"
+echo "Generated Sightline.xcodeproj! Open it with: open Sightline.xcodeproj"
