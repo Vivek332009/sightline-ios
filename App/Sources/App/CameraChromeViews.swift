@@ -32,17 +32,21 @@ struct CameraTopBar: View {
     let palette: EditorialPalette
     let isGlowActive: Bool
     let autoShootEnabled: Bool
+    let flashMode: AVCaptureDevice.FlashMode
+    let isContinuousTorchOn: Bool
+    let selectedPresetName: String
+    let isFilmActive: Bool
+    @Binding var showFilmPopover: Bool
     @Binding var showAspectPopover: Bool
     @Binding var showOptionsPopover: Bool
     let hasReferenceImage: Bool
-    let onFlipCamera: () -> Void
+    let onCycleFlash: () -> Void
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var tapTick = 0
 
     private var barInk: Color {
         isGlowActive ? Color(white: 0.12) : palette.primaryText
-    }
-
-    private var barSurface: Color {
-        isGlowActive ? Color.black.opacity(0.08) : palette.cardSurface
     }
 
     private var barAccent: Color {
@@ -51,6 +55,30 @@ struct CameraTopBar: View {
 
     private var barOnAccent: Color {
         isGlowActive ? .white : palette.onAccentText
+    }
+
+    private var flashSymbolName: String {
+        if isContinuousTorchOn {
+            return "flashlight.on.fill"
+        }
+        switch flashMode {
+        case .off: return "bolt.slash"
+        case .auto: return "bolt.badge.automatic"
+        case .on: return "bolt.fill"
+        @unknown default: return "bolt.slash"
+        }
+    }
+
+    private var flashAccessibilityValue: String {
+        if isContinuousTorchOn {
+            return "Torch Always On"
+        }
+        switch flashMode {
+        case .off: return "Off"
+        case .auto: return "Auto"
+        case .on: return "Flash On Click"
+        @unknown default: return "Off"
+        }
     }
 
     var body: some View {
@@ -64,24 +92,24 @@ struct CameraTopBar: View {
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
                     Button {
+                        tapTick += 1
                         withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
                             showAspectPopover.toggle()
                         }
                     } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "rectangle.portrait")
-                                .font(.system(size: 11, weight: .regular))
+                                .font(.system(size: 12, weight: .regular))
                             Text(aspectLabel)
-                                .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+                                .font(.system(size: 13, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
                             Image(systemName: showAspectPopover ? "chevron.up" : "chevron.down")
-                                .font(.system(size: 8.5, weight: .bold))
-                                .foregroundStyle(barInk.opacity(0.65))
+                                .font(.system(size: 9, weight: .bold))
+                                .foregroundStyle(showAspectPopover ? barAccent : barInk.opacity(0.55))
                         }
-                        .foregroundStyle(showAspectPopover ? barOnAccent : barInk)
-                        .padding(.horizontal, 9)
+                        .foregroundStyle(showAspectPopover ? barAccent : barInk)
+                        .padding(.horizontal, 6)
                         .padding(.vertical, 6)
-                        .background(showAspectPopover ? barAccent : barSurface, in: Capsule())
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -93,16 +121,17 @@ struct CameraTopBar: View {
                     if supportsRAW {
                         let showingRAW = preferRAWCapture && effectiveRAWActive
                         Button {
+                            tapTick += 1
                             preferRAWCapture.toggle()
                         } label: {
                             Text(showingRAW ? "RAW" : "HEIF")
                                 .font(.system(size: 9.5, weight: .bold, design: .monospaced))
-                                .foregroundStyle(showingRAW ? barOnAccent : barInk.opacity(0.85))
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
+                                .foregroundStyle(showingRAW ? barOnAccent : barInk.opacity(0.65))
+                                .padding(.horizontal, 7)
+                                .padding(.vertical, 4)
                                 .background(
                                     Capsule()
-                                        .fill(showingRAW ? barAccent : barSurface)
+                                        .fill(showingRAW ? barAccent : Color.clear)
                                 )
                                 .frame(minWidth: 44, minHeight: 44)
                                 .contentShape(Rectangle())
@@ -115,11 +144,11 @@ struct CameraTopBar: View {
 
                     if autoShootEnabled {
                         Text("AUTO")
-                            .font(.system(size: 9.5, weight: .heavy, design: .monospaced))
+                            .font(.system(size: 9, weight: .heavy, design: .monospaced))
                             .tracking(0.6)
                             .foregroundStyle(barOnAccent)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 4)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 3)
                             .background(barAccent, in: Capsule())
                             .accessibilityLabel("Auto-Shoot enabled")
                             .accessibilityIdentifier("auto_shoot_badge")
@@ -128,32 +157,55 @@ struct CameraTopBar: View {
 
                 Spacer(minLength: 8)
 
-                HStack(spacing: 4) {
-                    Button(action: onFlipCamera) {
-                        Image(systemName: "arrow.triangle.2.circlepath.camera")
-                            .font(.system(size: 14, weight: .semibold))
-                            .foregroundStyle(barInk)
-                            .frame(width: 40, height: 40)
-                            .background(barSurface, in: Circle())
+                HStack(spacing: 2) {
+                    Button {
+                        tapTick += 1
+                        onCycleFlash()
+                    } label: {
+                        Image(systemName: flashSymbolName)
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundStyle((flashMode == .off && !isContinuousTorchOn) ? barInk.opacity(0.85) : barAccent)
                             .frame(width: 44, height: 44)
-                            .contentShape(Circle())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Flip Camera")
-                    .accessibilityIdentifier("flip_camera_button")
+                    .accessibilityLabel("Flash Mode")
+                    .accessibilityValue(flashAccessibilityValue)
+                    .accessibilityIdentifier("flash_mode_button")
 
                     Button {
+                        tapTick += 1
+                        if reduceMotion {
+                            showFilmPopover.toggle()
+                        } else {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                showFilmPopover.toggle()
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "camera.aperture")
+                            .font(.system(size: 16, weight: (isFilmActive || showFilmPopover) ? .bold : .medium))
+                            .foregroundStyle((isFilmActive || showFilmPopover) ? barAccent : barInk.opacity(0.85))
+                            .frame(width: 44, height: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Film Looks")
+                    .accessibilityValue(selectedPresetName)
+                    .accessibilityIdentifier("film_looks_button")
+                    .anchorPreference(key: FilmButtonAnchorKey.self, value: .bounds) { $0 }
+
+                    Button {
+                        tapTick += 1
                         withAnimation(.easeOut(duration: 0.16)) {
                             showOptionsPopover.toggle()
                         }
                     } label: {
                         Image(systemName: "ellipsis")
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(showOptionsPopover ? barOnAccent : barInk)
-                            .frame(width: 40, height: 40)
-                            .background(showOptionsPopover ? barAccent : barSurface, in: Circle())
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(showOptionsPopover ? barAccent : barInk.opacity(0.85))
                             .frame(width: 44, height: 44)
-                            .contentShape(Circle())
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Camera Options")
@@ -162,6 +214,7 @@ struct CameraTopBar: View {
             }
         }
         .frame(minHeight: 44)
+        .sensoryFeedback(.selection, trigger: tapTick)
     }
 }
 
@@ -506,42 +559,14 @@ struct SightlineSettingsSheet: View {
 struct CameraToolDock: View {
     let palette: EditorialPalette
     let themeMode: StudioThemeMode
-    let selectedPresetName: String
     @Binding var timerSeconds: Int
     @Binding var sessionTargetCount: Int
     @Binding var isGlowActive: Bool
-    @Binding var showFilmPopover: Bool
-    let flashMode: AVCaptureDevice.FlashMode
-    let isContinuousTorchOn: Bool
     let onResetWide: () -> Void
-    let onCycleFlash: () -> Void
+    let onFlipCamera: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectionTick = 0
-
-    private var flashSymbolName: String {
-        if isContinuousTorchOn {
-            return "flashlight.on.fill"
-        }
-        switch flashMode {
-        case .off: return "bolt.slash"
-        case .auto: return "bolt.badge.automatic"
-        case .on: return "bolt.fill"
-        @unknown default: return "bolt.slash"
-        }
-    }
-
-    private var flashAccessibilityValue: String {
-        if isContinuousTorchOn {
-            return "Torch Always On"
-        }
-        switch flashMode {
-        case .off: return "Off"
-        case .auto: return "Auto"
-        case .on: return "Flash On Click"
-        @unknown default: return "Off"
-        }
-    }
 
     private var timerAccessibilityValue: String {
         timerSeconds > 0 ? "\(timerSeconds) seconds" : "Off"
@@ -552,14 +577,14 @@ struct CameraToolDock: View {
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 16) {
             Button {
                 selectionTick += 1
                 onResetWide()
             } label: {
                 Image(systemName: "arrow.uturn.backward")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(palette.primaryText)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(palette.primaryText.opacity(0.72))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -580,12 +605,12 @@ struct CameraToolDock: View {
                     Image(systemName: "timer")
                     if timerSeconds > 0 {
                         Text("\(timerSeconds)s")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     }
                 }
-                .font(.system(size: 13.5, weight: .semibold))
-                .foregroundStyle(timerSeconds > 0 ? palette.accent : palette.primaryText)
-                .frame(minWidth: 42, minHeight: 44)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(timerSeconds > 0 ? palette.accent : palette.primaryText.opacity(0.86))
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -605,12 +630,12 @@ struct CameraToolDock: View {
                     Image(systemName: "square.stack")
                     if sessionTargetCount > 1 {
                         Text("\(sessionTargetCount)×")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced))
+                            .font(.system(size: 10.5, weight: .bold, design: .monospaced))
                     }
                 }
-                .font(.system(size: 13.5, weight: .semibold))
-                .foregroundStyle(sessionTargetCount > 1 ? palette.accent : palette.primaryText)
-                .frame(minWidth: 42, minHeight: 44)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(sessionTargetCount > 1 ? palette.accent : palette.primaryText.opacity(0.86))
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
@@ -629,8 +654,8 @@ struct CameraToolDock: View {
                 }
             } label: {
                 Image(systemName: isGlowActive ? "lightbulb.fill" : "lightbulb")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(isGlowActive ? palette.accent : palette.primaryText)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(isGlowActive ? palette.accent : palette.primaryText.opacity(0.86))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -641,47 +666,18 @@ struct CameraToolDock: View {
 
             Button {
                 selectionTick += 1
-                onCycleFlash()
+                onFlipCamera()
             } label: {
-                Image(systemName: flashSymbolName)
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle((flashMode == .off && !isContinuousTorchOn) ? palette.primaryText : palette.accent)
+                Image(systemName: "arrow.triangle.2.circlepath.camera")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(palette.primaryText.opacity(0.86))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Flash Mode")
-            .accessibilityValue(flashAccessibilityValue)
-            .accessibilityIdentifier("flash_mode_button")
-
-            Button {
-                selectionTick += 1
-                if reduceMotion {
-                    showFilmPopover.toggle()
-                } else {
-                    withAnimation(.easeOut(duration: 0.16)) {
-                        showFilmPopover.toggle()
-                    }
-                }
-            } label: {
-                Image(systemName: "camera.aperture")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundStyle(palette.onAccentText)
-                    .frame(width: 36, height: 36)
-                    .background(palette.accent, in: Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Film Looks")
-            .accessibilityValue(selectedPresetName)
-            .accessibilityIdentifier("film_looks_button")
-            .anchorPreference(key: FilmButtonAnchorKey.self, value: .bounds) { $0 }
+            .accessibilityLabel("Flip Camera")
+            .accessibilityIdentifier("flip_camera_button")
         }
-        .padding(.horizontal, 10)
-        .padding(.vertical, 2)
-        .background(palette.cardSurface, in: Capsule())
-        .shadow(color: .black.opacity(themeMode == .cream ? 0.08 : 0.0), radius: 10, y: 3)
         .sensoryFeedback(.selection, trigger: selectionTick)
     }
 }

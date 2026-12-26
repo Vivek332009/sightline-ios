@@ -332,17 +332,28 @@ public struct ContentView: View {
                     palette: palette,
                     isGlowActive: isGlowActive,
                     autoShootEnabled: autoShootEnabled,
+                    flashMode: cameraManager.flashMode,
+                    isContinuousTorchOn: cameraManager.isContinuousTorchOn,
+                    selectedPresetName: selectedPreset.displayName,
+                    isFilmActive: selectedPreset != .clean || grainEnabled || halationEnabled,
+                    showFilmPopover: $showFilmPopover,
                     showAspectPopover: $showAspectPopover,
                     showOptionsPopover: $showOptionsPopover,
                     hasReferenceImage: referenceImage != nil,
-                    onFlipCamera: {
-                        framingState.reset()
-                        motionTracker.clearLockAnchor()
-                        cameraManager.stopSubjectTracking()
-                        lastLockedRectForReveal = nil
-                        preZoomWideSnapshot = nil
-                        scanCache.invalidate()
-                        cameraManager.toggleCameraPosition()
+                    onCycleFlash: {
+                        if cameraManager.isContinuousTorchOn {
+                            cameraManager.isContinuousTorchOn = false
+                            cameraManager.flashMode = .off
+                        } else {
+                            switch cameraManager.flashMode {
+                            case .off: cameraManager.flashMode = .auto
+                            case .auto: cameraManager.flashMode = .on
+                            case .on:
+                                cameraManager.flashMode = .off
+                                cameraManager.isContinuousTorchOn = true
+                            @unknown default: cameraManager.flashMode = .off
+                            }
+                        }
                     }
                 )
                 .padding(.horizontal, 18)
@@ -374,30 +385,20 @@ public struct ContentView: View {
                     CameraToolDock(
                         palette: palette,
                         themeMode: themeMode,
-                        selectedPresetName: selectedPreset.displayName,
                         timerSeconds: $timerSeconds,
                         sessionTargetCount: $sessionTargetCount,
                         isGlowActive: $isGlowActive,
-                        showFilmPopover: $showFilmPopover,
-                        flashMode: cameraManager.flashMode,
-                        isContinuousTorchOn: cameraManager.isContinuousTorchOn,
                         onResetWide: {
                             resetFramingToWide(zoomTo: cameraManager.capabilities.hasUltraWide ? .zeroPointFive : .one)
                         },
-                        onCycleFlash: {
-                            if cameraManager.isContinuousTorchOn {
-                                cameraManager.isContinuousTorchOn = false
-                                cameraManager.flashMode = .off
-                            } else {
-                                switch cameraManager.flashMode {
-                                case .off: cameraManager.flashMode = .auto
-                                case .auto: cameraManager.flashMode = .on
-                                case .on:
-                                    cameraManager.flashMode = .off
-                                    cameraManager.isContinuousTorchOn = true
-                                @unknown default: cameraManager.flashMode = .off
-                                }
-                            }
+                        onFlipCamera: {
+                            framingState.reset()
+                            motionTracker.clearLockAnchor()
+                            cameraManager.stopSubjectTracking()
+                            lastLockedRectForReveal = nil
+                            preZoomWideSnapshot = nil
+                            scanCache.invalidate()
+                            cameraManager.toggleCameraPosition()
                         }
                     )
                     .padding(.horizontal, 18)
