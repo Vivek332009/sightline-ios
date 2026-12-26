@@ -8,7 +8,7 @@ import Vision
 /// between a full-photo ghost overlay and a clean subject-only cutout.
 public struct ReferenceCutoutHelper {
     private static let maxInputDimension: CGFloat = 1280
-    private static let sharedContext = CIContext(options: [.useSoftwareRenderer: false])
+    private nonisolated(unsafe) static let sharedContext = CIContext(options: [.useSoftwareRenderer: false])
 
     public static func extractSubjectCutout(from image: UIImage) async -> UIImage? {
         guard let cgImage = image.cgImage else { return nil }
