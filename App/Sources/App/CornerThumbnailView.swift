@@ -478,7 +478,7 @@ public struct CameraGallerySheet: View {
         let previousIndex = assets.firstIndex(where: { $0.localIdentifier == deletedID }) ?? 0
 
         do {
-            try await PHPhotoLibrary.shared().performChanges {
+            try await PHPhotoLibrary.shared().performChanges { @Sendable in
                 PHAssetChangeRequest.deleteAssets([asset] as NSArray)
             }
             onAssetDeleted(deletedID)

@@ -1569,9 +1569,10 @@ public final class CameraManager {
 
     public func captureSnapshotForScanAsync() async -> CGImage? {
         guard let ci = frameStore.latestCIImage() else { return nil }
-        let ctx = renderContext
+        let ciBox = SendableBox(ci)
         return await Task.detached(priority: .userInitiated) {
-            ctx.createCGImage(ci, from: ci.extent)
+            let image = ciBox.value
+            return FilmLookPipeline.sharedContext.createCGImage(image, from: image.extent)
         }.value
     }
 
@@ -1649,9 +1650,9 @@ public final class CameraManager {
         }
 
         let pipelineCopy = pipeline
-        let sharedCtx = renderContext
 
         return try await Task.detached(priority: .userInitiated) {
+            let sharedCtx = FilmLookPipeline.sharedContext
             let rawCG: CGImage
             let sourceProps: [CFString: Any]?
             let rawOrientation: CGImagePropertyOrientation
