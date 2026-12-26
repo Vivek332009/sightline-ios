@@ -792,11 +792,20 @@ public struct ContentView: View {
                 ZoomPillBar(
                     capabilities: cameraManager.capabilities,
                     activeZoom: cameraManager.activeZoom,
+                    activeDisplayZoom: cameraManager.activeDisplayZoom,
                     zoomedTarget: framingState.phase.zoomedTarget,
                     rotationDegrees: cameraManager.interfaceRotationDegrees,
                     palette: palette,
                     onSelectPreset: { preset in
                         resetFramingToWide(zoomTo: preset)
+                    },
+                    onScrubZoom: { displayZoom in
+                        if framingState.phase.zoomedTarget != nil {
+                            framingState.reset()
+                            lastLockedRectForReveal = nil
+                            preZoomWideSnapshot = nil
+                        }
+                        cameraManager.rampToDisplayZoom(displayZoom, rate: 24.0)
                     }
                 )
             }

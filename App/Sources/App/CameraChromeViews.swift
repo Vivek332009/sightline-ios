@@ -587,59 +587,205 @@ struct GlowControlsBar: View {
 struct ZoomPillBar: View {
     let capabilities: ZoomDeviceCapabilities
     let activeZoom: ZoomPreset
+    let activeDisplayZoom: CGFloat
     let zoomedTarget: CGFloat?
     let rotationDegrees: Double
     let palette: EditorialPalette
     let onSelectPreset: (ZoomPreset) -> Void
+    let onScrubZoom: (CGFloat) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var selectionTick = 0
+    @State private var isDialExpanded = false
+    @State private var dragStartZoom: CGFloat?
+    @State private var collapseTask: Task<Void, Never>?
+
+    private var minZoom: CGFloat {
+        max(capabilities.hasUltraWide ? 0.5 : 1.0, ZoomMath.displayZoom(for: capabilities.minFactor, capabilities: capabilities))
+    }
+
+    private var maxZoom: CGFloat {
+        max(minZoom, min(8.0, ZoomMath.displayZoom(for: capabilities.maxFactor, capabilities: capabilities)))
+    }
 
     var body: some View {
         let presets = ZoomMath.availablePresets(for: capabilities)
+        let currentZoom = zoomedTarget ?? activeDisplayZoom
+        let isCustomZoom = zoomedTarget != nil || !presets.contains(where: { abs($0.rawValue - currentZoom) < 0.06 })
         let liveSlotPreset: ZoomPreset? = {
-            guard let z = zoomedTarget else { return nil }
-            return presets.last(where: { $0.rawValue <= z + 0.05 }) ?? presets.first
+            guard isCustomZoom else { return nil }
+            return presets.last(where: { $0.rawValue <= currentZoom + 0.05 }) ?? presets.first
         }()
 
-        HStack(spacing: 0) {
-            ForEach(presets) { preset in
-                let isLiveSlot = (preset == liveSlotPreset) && zoomedTarget != nil
-                let isSelected = isLiveSlot || (zoomedTarget == nil && activeZoom == preset)
-                let labelText: String = {
-                    if let z = zoomedTarget, isLiveSlot {
-                        return String(format: "%.1fx", z)
-                    }
-                    return preset.label
-                }()
+        VStack(spacing: 6) {
+            if isDialExpanded {
+                zoomDialOverlay(currentZoom: currentZoom, presets: presets)
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.92, anchor: .bottom).combined(with: .opacity))
+            }
 
-                Button {
-                    selectionTick += 1
-                    onSelectPreset(preset)
-                } label: {
-                    Text(labelText)
-                        .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
-                        .monospacedDigit()
-                        .foregroundStyle(isSelected ? palette.onAccentText : .white.opacity(0.92))
-                        .rotationEffect(.degrees(rotationDegrees))
-                        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: rotationDegrees)
-                        .frame(width: isLiveSlot ? 42 : 34, height: 34)
-                        .background(
-                            Circle()
-                                .fill(isSelected ? palette.accent : Color.white.opacity(0.14))
-                        )
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+            HStack(spacing: 0) {
+                ForEach(presets) { preset in
+                    let isLiveSlot = (preset == liveSlotPreset) && isCustomZoom
+                    let isSelected = isLiveSlot || (!isCustomZoom && activeZoom == preset)
+                    let labelText: String = {
+                        if isLiveSlot {
+                            return String(format: "%.1fx", currentZoom)
+                        }
+                        return preset.label
+                    }()
+
+                    Button {
+                        selectionTick += 1
+                        collapseTask?.cancel()
+                        withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) {
+                            isDialExpanded = false
+                        }
+                        onSelectPreset(preset)
+                    } label: {
+                        Text(labelText)
+                            .font(.system(size: 11, weight: isSelected ? .bold : .semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(isSelected ? palette.onAccentText : .white.opacity(0.92))
+                            .rotationEffect(.degrees(rotationDegrees))
+                            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: rotationDegrees)
+                            .frame(width: isLiveSlot ? 42 : 34, height: 34)
+                            .background(
+                                Circle()
+                                    .fill(isSelected ? palette.accent : Color.white.opacity(0.14))
+                            )
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Zoom \(labelText)")
+                    .accessibilityValue(isSelected ? "Active" : "")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Zoom \(labelText)")
-                .accessibilityValue(isSelected ? "Active" : "")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+            }
+            .padding(.horizontal, 6)
+            .background(Color.black.opacity(0.45), in: Capsule())
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 8)
+                    .onChanged { value in
+                        collapseTask?.cancel()
+                        if dragStartZoom == nil {
+                            dragStartZoom = currentZoom
+                            selectionTick += 1
+                            withAnimation(reduceMotion ? nil : .spring(response: 0.26, dampingFraction: 0.82)) {
+                                isDialExpanded = true
+                            }
+                        }
+                        let start = dragStartZoom ?? currentZoom
+                        let updated = Self.logarithmicScrubZoom(
+                            startZoom: start,
+                            translationX: value.translation.width,
+                            minZoom: minZoom,
+                            maxZoom: maxZoom
+                        )
+                        if Int((updated * 5).rounded()) != Int((currentZoom * 5).rounded()) {
+                            selectionTick += 1
+                        }
+                        onScrubZoom(updated)
+                    }
+                    .onEnded { _ in
+                        dragStartZoom = nil
+                        scheduleDialCollapse()
+                    }
+            )
+        }
+        .sensoryFeedback(.selection, trigger: selectionTick)
+    }
+
+    @ViewBuilder
+    private func zoomDialOverlay(currentZoom: CGFloat, presets: [ZoomPreset]) -> some View {
+        let logMin = log2(Double(minZoom))
+        let logMax = max(logMin + 0.01, log2(Double(maxZoom)))
+        let norm = (log2(Double(min(max(currentZoom, minZoom), maxZoom))) - logMin) / (logMax - logMin)
+        let dialWidth: CGFloat = 248
+        let trackWidth: CGFloat = 420
+        let offset = (0.5 - CGFloat(norm)) * trackWidth
+
+        VStack(spacing: 4) {
+            Text(String(format: "%.1f×", currentZoom))
+                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(palette.accent)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 3)
+                .background(Color.black.opacity(0.65), in: Capsule())
+
+            ZStack {
+                // Sliding logarithmic tick ruler
+                ZStack(alignment: .leading) {
+                    let tickCount = 40
+                    ForEach(0...tickCount, id: \.self) { idx in
+                        let t = CGFloat(idx) / CGFloat(tickCount)
+                        let isMajor = idx % 10 == 0
+                        let isMid = idx % 5 == 0 && !isMajor
+                        Rectangle()
+                            .fill(isMajor ? Color.white : Color.white.opacity(isMid ? 0.65 : 0.35))
+                            .frame(width: isMajor ? 1.8 : 1.0, height: isMajor ? 15 : (isMid ? 10 : 6))
+                            .offset(x: t * trackWidth - 0.5)
+                    }
+
+                    ForEach(presets) { preset in
+                        let pNorm = (log2(Double(preset.rawValue)) - logMin) / (logMax - logMin)
+                        Text(preset.label)
+                            .font(.system(size: 9, weight: .semibold, design: .monospaced))
+                            .foregroundStyle(.white.opacity(0.75))
+                            .offset(x: CGFloat(pNorm) * trackWidth - 9, y: 14)
+                    }
+                }
+                .frame(width: trackWidth, height: 34, alignment: .center)
+                .offset(x: offset)
+                .mask(
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.16),
+                            .init(color: .black, location: 0.84),
+                            .init(color: .clear, location: 1)
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
+                )
+
+                // Center indicator needle
+                Capsule()
+                    .fill(palette.accent)
+                    .frame(width: 2.5, height: 22)
+            }
+            .frame(width: dialWidth, height: 42)
+            .clipped()
+            .background(Color.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        }
+    }
+
+    private func scheduleDialCollapse() {
+        collapseTask?.cancel()
+        collapseTask = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(1100))
+            guard !Task.isCancelled else { return }
+            withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) {
+                isDialExpanded = false
             }
         }
-        .padding(.horizontal, 6)
-        .background(Color.black.opacity(0.45), in: Capsule())
-        .sensoryFeedback(.selection, trigger: selectionTick)
+    }
+
+    private static func logarithmicScrubZoom(
+        startZoom: CGFloat,
+        translationX: CGFloat,
+        minZoom: CGFloat,
+        maxZoom: CGFloat
+    ) -> CGFloat {
+        let logMin = log2(Double(minZoom))
+        let logMax = max(logMin + 0.01, log2(Double(maxZoom)))
+        let startLog = log2(Double(min(max(startZoom, minZoom), maxZoom)))
+        // Dragging right zooms out; dragging left zooms in (natural iOS Camera wheel feel)
+        let deltaLog = Double(-translationX / 150.0) * (logMax - logMin) * 0.5
+        let clampedLog = min(max(startLog + deltaLog, logMin), logMax)
+        return CGFloat(pow(2.0, clampedLog))
     }
 }
 
