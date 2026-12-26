@@ -20,7 +20,7 @@ struct ZoomMathTests {
         #expect(ZoomMath.availablePresets(for: caps) == [.zeroPointFive, .one, .two, .four, .eight])
     }
 
-    @Test func testDualWideNonProClampsEightXToMaxFactor() {
+    @Test func testDualWideNonProClampsEightXToMaxFactorAndFiltersUnreachablePreset() {
         let caps = ZoomDeviceCapabilities(
             hasUltraWide: true,
             switchOverFactors: [2.0],
@@ -29,10 +29,11 @@ struct ZoomMathTests {
         )
 
         #expect(ZoomMath.rawVideoZoomFactor(for: 8.0, capabilities: caps) == 10.0)
-        #expect(ZoomMath.availablePresets(for: caps) == [.zeroPointFive, .one, .two, .four, .eight])
+        #expect(ZoomMath.availablePresets(for: caps) == [.zeroPointFive, .one, .two, .four])
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.1, baseDisplayZoom: 1.0, capabilities: caps) == 5.0)
     }
 
-    @Test func testSingleWideFallbackHidesZeroPointFivePreset() {
+    @Test func testSingleWideFallbackHidesZeroPointFiveAndUnreachableZoomPresets() {
         let caps = ZoomDeviceCapabilities(
             hasUltraWide: false,
             switchOverFactors: [],
@@ -43,6 +44,21 @@ struct ZoomMathTests {
         #expect(ZoomMath.rawVideoZoomFactor(for: 0.5, capabilities: caps) == 1.0)
         #expect(ZoomMath.rawVideoZoomFactor(for: 1.0, capabilities: caps) == 1.0)
         #expect(ZoomMath.rawVideoZoomFactor(for: 2.0, capabilities: caps) == 2.0)
-        #expect(ZoomMath.availablePresets(for: caps) == [.one, .two, .four, .eight])
+        #expect(ZoomMath.availablePresets(for: caps) == [.one, .two, .four])
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 1.0, baseDisplayZoom: 0.5, capabilities: caps) == 1.0)
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.1, baseDisplayZoom: 1.0, capabilities: caps) == 5.0)
+    }
+
+    @Test func testTargetDisplayZoomDefaultAndTripleCameraBounds() {
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.05, baseDisplayZoom: 1.0) == 8.0)
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 1.0, baseDisplayZoom: 0.4) == 0.5)
+
+        let triple = ZoomDeviceCapabilities(
+            hasUltraWide: true,
+            switchOverFactors: [2.0, 6.0],
+            minFactor: 1.0,
+            maxFactor: 30.0
+        )
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.05, baseDisplayZoom: 1.0, capabilities: triple) == 8.0)
     }
 }

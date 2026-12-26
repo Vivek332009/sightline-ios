@@ -17,6 +17,7 @@ targets:
     sources:
       - path: App/Sources
       - path: App/Resources/Assets.xcassets
+      - path: App/Resources/PrivacyInfo.xcprivacy
     dependencies:
       - package: VivekcamCore
     settings:
@@ -30,6 +31,25 @@ targets:
         DEVELOPMENT_ASSET_PATHS: ""
         TARGETED_DEVICE_FAMILY: "1"
         SUPPORTS_MACCATALYST: "NO"
+        CODE_SIGN_STYLE: Automatic
+
+  VivekcamTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "18.0"
+    sources:
+      - path: App/Tests
+    dependencies:
+      - target: Vivekcam
+      - package: VivekcamCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.vivekkemekar.vivekcam.tests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_VERSION: "6.0"
+        SWIFT_STRICT_CONCURRENCY: complete
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Vivekcam.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Vivekcam"
+        BUNDLE_LOADER: "$(TEST_HOST)"
         CODE_SIGN_STYLE: Automatic
 
   VivekcamUITests:
@@ -54,10 +74,12 @@ schemes:
     build:
       targets:
         Vivekcam: all
+        VivekcamTests: [test]
         VivekcamUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
+        - VivekcamTests
         - VivekcamUITests

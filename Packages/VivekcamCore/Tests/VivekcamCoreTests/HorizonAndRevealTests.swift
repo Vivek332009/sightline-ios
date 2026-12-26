@@ -53,4 +53,18 @@ struct HorizonAndRevealTests {
         let endProjected = RevealAnimatorMath.projectedBoxRect(targetRect: target, inCrop: endCrop)
         #expect(abs(endProjected.minX) < 0.001 && abs(endProjected.width - 1.0) < 0.001)
     }
+
+    @Test func testRevealAnimatorGuardsNonFiniteAndOutOfBoundsProgress() {
+        let target = CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.4)
+        let full = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+        #expect(RevealAnimatorMath.cropRect(at: .nan, targetRect: target) == full)
+        #expect(RevealAnimatorMath.cropRect(at: .infinity, targetRect: target) == full)
+        #expect(RevealAnimatorMath.cropRect(at: -.infinity, targetRect: target) == full)
+        #expect(RevealAnimatorMath.boxAlpha(at: .nan) == 0.0)
+        #expect(RevealAnimatorMath.boxAlpha(at: .infinity) == 0.0)
+        #expect(RevealAnimatorMath.boxAlpha(at: -.infinity) == 0.0)
+        #expect(RevealAnimatorMath.cropRect(at: -0.5, targetRect: target) == full)
+        #expect(RevealAnimatorMath.cropRect(at: 1.5, targetRect: target) == target)
+    }
 }

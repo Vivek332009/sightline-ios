@@ -83,13 +83,22 @@ public struct FramingState: Sendable {
         phase = .idle
     }
 
-    /// Updates target aspect ratio and unlocks any existing locked/zoomed state so preview stays consistent.
-    public mutating func setAspect(_ newAspect: AspectPreset) {
+    /// Updates target aspect ratio, re-clamping any active `.sizing` rect to the new aspect
+    /// and resetting `.locked`/`.zoomed` phases back to `.idle` so preview stays consistent.
+    public mutating func setAspect(_ newAspect: AspectPreset, containerAspect: CGFloat = 3.0 / 4.0) {
         aspect = newAspect
         switch phase {
+        case .sizing(let rect):
+            phase = .sizing(
+                CropGeometry.clampedNormalizedRect(
+                    rect,
+                    containerAspect: containerAspect,
+                    targetAspect: newAspect
+                )
+            )
         case .locked, .zoomed:
             phase = .idle
-        case .idle, .sizing:
+        case .idle:
             break
         }
     }

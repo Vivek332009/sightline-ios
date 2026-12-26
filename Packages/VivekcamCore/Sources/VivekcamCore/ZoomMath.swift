@@ -65,21 +65,33 @@ public struct ZoomMath: Sendable {
     }
 
     public static func availablePresets(for capabilities: ZoomDeviceCapabilities) -> [ZoomPreset] {
-        ZoomPreset.allCases.filter { preset in
+        let minDisplayZoom = capabilities.minFactor / capabilities.oneXBaseFactor
+        let maxDisplayZoom = capabilities.maxFactor / capabilities.oneXBaseFactor
+        return ZoomPreset.allCases.filter { preset in
             if preset == .zeroPointFive && !capabilities.hasUltraWide {
                 return false
             }
-            return true
+            return preset.rawValue >= minDisplayZoom - 0.001 && preset.rawValue <= maxDisplayZoom + 0.001
         }
     }
 
-    /// Computes the target display zoom (clamped to `0.5x...8.0x`) required to fill the viewfinder with a framed box.
+    /// Computes the target display zoom (clamped to `0.5x...8.0x`, and further bounded by `capabilities` when provided) required to fill the viewfinder with a framed box.
     public static func targetDisplayZoom(
         forNormalizedBoxWidth boxWidth: CGFloat,
-        baseDisplayZoom: CGFloat
+        baseDisplayZoom: CGFloat,
+        capabilities: ZoomDeviceCapabilities? = nil
     ) -> CGFloat {
         let safeWidth = max(boxWidth, 0.06)
         let rawTarget = baseDisplayZoom / safeWidth
-        return min(max(rawTarget, 0.5), 8.0)
+        let minZoom: CGFloat
+        let maxZoom: CGFloat
+        if let capabilities {
+            minZoom = max(0.5, capabilities.minFactor / capabilities.oneXBaseFactor)
+            maxZoom = max(minZoom, min(8.0, capabilities.maxFactor / capabilities.oneXBaseFactor))
+        } else {
+            minZoom = 0.5
+            maxZoom = 8.0
+        }
+        return min(max(rawTarget, minZoom), maxZoom)
     }
 }

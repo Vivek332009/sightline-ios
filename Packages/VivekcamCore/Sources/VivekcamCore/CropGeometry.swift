@@ -109,13 +109,20 @@ public struct CropGeometry: Sendable {
         let proposedW = max(abs(anchor.x - movedX), (abs(anchor.y - movedY) * aspect.ratio) / containerAspect)
         let maxAvailW: CGFloat = (handle == .topLeft || handle == .bottomLeft) ? anchor.x : (1.0 - anchor.x)
         let maxAvailH: CGFloat = (handle == .topLeft || handle == .topRight) ? anchor.y : (1.0 - anchor.y)
-        let maxWFromH = (maxAvailH * aspect.ratio) / containerAspect
+        let maxContainerW = min(1.0, aspect.ratio / containerAspect)
+        let clampedMinW = min(minNormalizedWidth, maxContainerW)
+        let safeAvailW = max(0, maxAvailW)
+        let safeAvailH = max(0, maxAvailH)
+        let maxWFromH = (safeAvailH * aspect.ratio) / containerAspect
+        let maxBoundW = min(maxContainerW, max(clampedMinW, min(safeAvailW, maxWFromH)))
 
-        let w = min(max(proposedW, minNormalizedWidth), min(maxAvailW, maxWFromH))
+        let w = min(max(proposedW, clampedMinW), maxBoundW)
         let h = (w * containerAspect) / aspect.ratio
 
-        let originX = (handle == .topLeft || handle == .bottomLeft) ? (anchor.x - w) : anchor.x
-        let originY = (handle == .topLeft || handle == .topRight) ? (anchor.y - h) : anchor.y
+        let rawOriginX = (handle == .topLeft || handle == .bottomLeft) ? (anchor.x - w) : anchor.x
+        let rawOriginY = (handle == .topLeft || handle == .topRight) ? (anchor.y - h) : anchor.y
+        let originX = min(max(rawOriginX, 0), 1.0 - w)
+        let originY = min(max(rawOriginY, 0), 1.0 - h)
         return CGRect(x: originX, y: originY, width: w, height: h)
     }
 
@@ -184,8 +191,8 @@ public struct CropGeometry: Sendable {
             offsetY = (imageSize.height - visibleHeight) * 0.5
         }
 
-        let clampedX = min(max(normalizedRect.minX, 0), 1)
-        let clampedY = min(max(normalizedRect.minY, 0), 1)
+        let clampedX = min(max(normalizedRect.minX, 0), 0.99)
+        let clampedY = min(max(normalizedRect.minY, 0), 0.99)
         let clampedW = min(max(normalizedRect.width, 0.01), 1 - clampedX)
         let clampedH = min(max(normalizedRect.height, 0.01), 1 - clampedY)
 

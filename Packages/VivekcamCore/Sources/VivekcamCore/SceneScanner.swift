@@ -138,19 +138,30 @@ public final class SceneScanner: Sendable {
     }
 
     /// Finds distinct local maxima in Apple Vision's 68x68 saliency heatmap so distant/small subjects surface as candidates.
-    private static func extractHeatmapPeaks(from pixelBuffer: CVPixelBuffer) -> [CGRect] {
-        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
-        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+    static func extractHeatmapPeaks(from pixelBuffer: CVPixelBuffer) -> [CGRect] {
+        guard CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_OneComponent32Float,
+              !CVPixelBufferIsPlanar(pixelBuffer) else {
+            return []
+        }
 
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
         let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        let floatSize = MemoryLayout<Float32>.stride
         guard width > 4, height > 4,
-              let base = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+              bytesPerRow >= width * floatSize,
+              bytesPerRow % floatSize == 0 else {
             return []
         }
 
-        let floatStride = bytesPerRow / MemoryLayout<Float32>.stride
+        CVPixelBufferLockBaseAddress(pixelBuffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(pixelBuffer, .readOnly) }
+
+        guard let base = CVPixelBufferGetBaseAddress(pixelBuffer) else {
+            return []
+        }
+
+        let floatStride = bytesPerRow / floatSize
         let ptr = base.assumingMemoryBound(to: Float32.self)
 
         struct Peak { let x: Int; let y: Int; let val: Float }
@@ -159,7 +170,7 @@ public final class SceneScanner: Sendable {
         for y in 2..<(height - 2) {
             for x in 2..<(width - 2) {
                 let val = ptr[y * floatStride + x]
-                guard val > 0.35 else { continue }
+                guard val.isFinite, val > 0.35 else { continue }
                 var isLocalMax = true
                 for dy in -2...2 where isLocalMax {
                     for dx in -2...2 where !(dx == 0 && dy == 0) {
@@ -176,7 +187,21 @@ public final class SceneScanner: Sendable {
         }
 
         peaks.sort { $0.val > $1.val }
-        return peaks.prefix(5).map { peak in
+        var suppressed: [Peak] = []
+        suppressed.reserveCapacity(5)
+        for candidate in peaks {
+            let tooClose = suppressed.contains { existing in
+                let dx = candidate.x - existing.x
+                let dy = candidate.y - existing.y
+                return (dx * dx + dy * dy) < 25
+            }
+            if !tooClose {
+                suppressed.append(candidate)
+                if suppressed.count >= 5 { break }
+            }
+        }
+
+        return suppressed.map { peak in
             let nx = CGFloat(peak.x) / CGFloat(width)
             let ny = CGFloat(peak.y) / CGFloat(height)
             let boxSize: CGFloat = 0.14

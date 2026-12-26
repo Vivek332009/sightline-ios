@@ -84,4 +84,42 @@ struct CropGeometryTests {
         #expect(abs(nineSixteen.minX - 0.125) < 0.001)
         #expect(abs(nineSixteen.minY - 0.0) < 0.001)
     }
+
+    @Test func testBottomRightResizePreservesMinWidthAndClampsNearEdge() {
+        let container = CGSize(width: 300, height: 400)
+        let normal = CGRect(x: 0.2, y: 0.2, width: 0.4, height: 0.4)
+        let grown = CropGeometry.resizeRect(
+            normal,
+            handle: .bottomRight,
+            delta: CGSize(width: 60, height: 80),
+            containerSize: container,
+            aspect: .threeFour
+        )
+        #expect(abs(grown.minX - 0.2) < 0.001)
+        #expect(abs(grown.minY - 0.2) < 0.001)
+        #expect(grown.width > normal.width)
+
+        // Anchor pushed very close to bottom-right edge must not shrink below minNormalizedWidth
+        let nearEdge = CGRect(x: 0.92, y: 0.92, width: 0.14, height: 0.14)
+        let clamped = CropGeometry.resizeRect(
+            nearEdge,
+            handle: .bottomRight,
+            delta: CGSize(width: -100, height: -100),
+            containerSize: container,
+            aspect: .threeFour
+        )
+        #expect(clamped.width >= CropGeometry.minNormalizedWidth - 0.0001)
+        #expect(clamped.minX >= 0 && clamped.maxX <= 1.0001)
+        #expect(clamped.minY >= 0 && clamped.maxY <= 1.0001)
+    }
+
+    @Test func testPixelCropRectStaysPositiveWhenNormalizedOriginAtOrPastOne() {
+        let crop = CropGeometry.pixelCropRect(
+            normalizedRect: CGRect(x: 1.0, y: 1.2, width: 0.3, height: 0.3),
+            imageSize: CGSize(width: 300, height: 400),
+            viewfinderAspect: 3.0 / 4.0
+        )
+        #expect(crop.width >= 2.9 && crop.height >= 3.9)
+        #expect(crop.maxX <= 300.01 && crop.maxY <= 400.01)
+    }
 }

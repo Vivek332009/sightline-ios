@@ -7,6 +7,9 @@ public enum RevealAnimatorMath: Sendable {
 
     /// Normalized crop rect at normalized timeline progress `t in [0, 1]`.
     public static func cropRect(at progress: Double, targetRect: CGRect) -> CGRect {
+        guard progress.isFinite else {
+            return CGRect(x: 0, y: 0, width: 1, height: 1)
+        }
         let t = min(max(progress, 0.0), 1.0)
         if t <= wideHoldEnd {
             return CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -44,6 +47,7 @@ public enum RevealAnimatorMath: Sendable {
 
     /// Opacity of the yellow framing box overlay across the reveal animation.
     public static func boxAlpha(at progress: Double) -> Double {
+        guard progress.isFinite else { return 0 }
         let t = min(max(progress, 0.0), 1.0)
         if t <= wideHoldEnd { return 1.0 }
         let fadeOutEnd = wideHoldEnd + 0.16

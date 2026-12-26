@@ -57,7 +57,7 @@ public struct LumaGrid: Sendable {
     }
 
     public func regionMetrics(in normalizedRect: CGRect) -> (mean: Double, contrast: Double, blowoutRatio: Double, crushRatio: Double) {
-        guard !values.isEmpty, width > 0, height > 0 else {
+        guard width > 0, height > 0, values.count >= width * height else {
             return (0.5, 0.2, 0.0, 0.0)
         }
         let minX = max(0, min(width - 1, Int(floor(normalizedRect.minX * CGFloat(width)))))
@@ -182,16 +182,23 @@ public struct CompositionScorer: Sendable {
                 ? [0.30, 0.42, 0.56]
                 : detailScales
 
+            let paddingMultiplier: CGFloat = region.kind == .portrait ? 2.8 : 2.2
+            var seenTargetWidths: [CGFloat] = []
+
             for scale in scales {
-                let paddingMultiplier: CGFloat = region.kind == .portrait ? 2.8 : 2.2
                 let targetWidth = max(scale, min(0.68, max(box.width * paddingMultiplier, box.height * 1.8)))
+                if seenTargetWidths.contains(where: { abs($0 - targetWidth) < 0.0001 }) {
+                    continue
+                }
+                seenTargetWidths.append(targetWidth)
+
+                let probe = CGRect(x: 0, y: 0, width: targetWidth, height: 0)
+                let sized = CropGeometry.clampedNormalizedRect(
+                    probe,
+                    containerAspect: containerAspect,
+                    targetAspect: targetAspect
+                )
                 for anchor in anchors {
-                    let probe = CGRect(x: 0, y: 0, width: targetWidth, height: 0)
-                    let sized = CropGeometry.clampedNormalizedRect(
-                        probe,
-                        containerAspect: containerAspect,
-                        targetAspect: targetAspect
-                    )
                     let candidateOrigin = CGPoint(
                         x: subjectCenter.x - anchor.x * sized.width,
                         y: subjectCenter.y - anchor.y * sized.height
@@ -215,7 +222,12 @@ public struct CompositionScorer: Sendable {
         }
 
         if rawPool.isEmpty {
-            rawPool = fallbackCandidates(targetAspect: targetAspect, containerAspect: containerAspect, lumaGrid: lumaGrid)
+            rawPool = fallbackCandidates(
+                targetAspect: targetAspect,
+                containerAspect: containerAspect,
+                lumaGrid: lumaGrid,
+                horizonRadians: horizonRadians
+            )
         }
 
         rawPool.sort { $0.score > $1.score }
@@ -275,12 +287,33 @@ public struct CompositionScorer: Sendable {
             }
         }
 
-        // Anti-clip guard: penalize chopping other high-priority faces/people/animals across the crop edge
+        // Anti-clip guard & edge-clutter coaching
         var edgeClipPenalty = 0.0
-        for other in regions where other.rect != primary.rect && (other.kind == .portrait || other.kind == .person || other.kind == .animal) {
+        var edgeClutterTip: String?
+        if primary.kind == .portrait || primary.kind == .person {
+            let topMargin = (box.minY - rect.minY) / max(rect.height, 0.001)
+            if topMargin < 0.05 {
+                edgeClutterTip = "Tilt up · Add headroom"
+            }
+        }
+        for other in regions where other.rect != primary.rect {
             let otherCenter = CGPoint(x: other.rect.midX, y: other.rect.midY)
+            // Skip nested face/body pairs belonging to the same subject
+            if (primary.kind == .portrait && other.kind == .person && other.rect.contains(subjectCenter)) ||
+                (primary.kind == .person && other.kind == .portrait && primary.rect.contains(otherCenter)) {
+                continue
+            }
             if rect.intersects(other.rect) && !rect.contains(otherCenter) {
-                edgeClipPenalty += 1.25
+                if other.kind == .portrait || other.kind == .person || other.kind == .animal {
+                    edgeClipPenalty += 1.25
+                }
+                if edgeClutterTip == nil {
+                    if other.rect.minX < rect.minX && other.rect.maxX > rect.minX {
+                        edgeClutterTip = "Step right · Clear left edge"
+                    } else if other.rect.maxX > rect.maxX && other.rect.minX < rect.maxX {
+                        edgeClutterTip = "Step left · Clear right edge"
+                    }
+                }
             }
         }
 
@@ -314,6 +347,21 @@ public struct CompositionScorer: Sendable {
             }
         }
 
+        // Horizon alignment score & coaching when a horizon angle is detected
+        var horizonBonus = 0.0
+        var horizonTip: String?
+        if let horizonRadians {
+            let horizonDegrees = abs(horizonRadians * 180.0 / .pi)
+            if primary.kind == .landscape || (primary.kind == .detail && rect.width >= 0.45) {
+                if horizonDegrees <= HorizonMath.levelToleranceDegrees {
+                    horizonBonus = 0.25
+                } else if horizonDegrees > 2.5 {
+                    horizonBonus = -0.15
+                    horizonTip = "Level horizon · Tilt \(Int(horizonDegrees.rounded()))°"
+                }
+            }
+        }
+
         // Slight preference for tighter discovery crops
         let discoveryBonus = max(0, 0.55 - Double(rect.width)) * 0.55
 
@@ -322,6 +370,7 @@ public struct CompositionScorer: Sendable {
             + densityScore * 0.65
             + lightScore
             + semanticBonus
+            + horizonBonus
             + discoveryBonus
             + priorityBonus
             - edgeClipPenalty
@@ -333,19 +382,19 @@ public struct CompositionScorer: Sendable {
         switch primary.kind {
         case .portrait:
             label = "Portrait · 3rds"
-            detailTip = lightTip ?? "Headroom · Eyes on 1/3"
+            detailTip = edgeClutterTip ?? lightTip ?? "Headroom · Eyes on 1/3"
         case .person:
             label = "Subject · Framed"
-            detailTip = lightTip ?? "Clean full-body balance"
+            detailTip = edgeClutterTip ?? lightTip ?? "Clean full-body balance"
         case .animal:
             label = "Pet Focus"
-            detailTip = lightTip ?? "Subject framed on 1/3"
+            detailTip = edgeClutterTip ?? lightTip ?? "Subject framed on 1/3"
         case .landscape:
             label = "Wide Horizon"
-            detailTip = abs((horizonRadians ?? 0) * 180.0 / .pi) > 2.5 ? "Level horizon · Scenic 3rds" : "Scenic Rule of 3rds"
+            detailTip = horizonTip ?? edgeClutterTip ?? lightTip ?? "Scenic Rule of 3rds"
         case .detail:
             label = rect.width < 0.34 ? "Detail · Tight" : "Scene · 3rds"
-            detailTip = lightTip ?? (rect.width < 0.34 ? "Tight subject isolation" : "Rule of 3rds composition")
+            detailTip = edgeClutterTip ?? lightTip ?? horizonTip ?? (rect.width < 0.34 ? "Tight subject isolation" : "Rule of 3rds composition")
         }
 
         return CompositionCandidate(
@@ -361,7 +410,8 @@ public struct CompositionScorer: Sendable {
     private static func fallbackCandidates(
         targetAspect: AspectPreset,
         containerAspect: CGFloat,
-        lumaGrid: LumaGrid?
+        lumaGrid: LumaGrid?,
+        horizonRadians: Double?
     ) -> [CompositionCandidate] {
         let specs: [(CGFloat, CGFloat, CGFloat, Double, String)] = [
             (0.28, 0.28, 0.44, 0.85, "Center Balance"),
@@ -369,25 +419,39 @@ public struct CompositionScorer: Sendable {
             (0.50, 0.34, 0.36, 0.70, "Lower-Right 3rd"),
             (0.22, 0.42, 0.52, 0.65, "Wide Frame")
         ]
+        let horizonBonus: Double
+        let detailTip: String
+        if let horizonRadians {
+            let deg = abs(horizonRadians * 180.0 / .pi)
+            if deg <= HorizonMath.levelToleranceDegrees {
+                horizonBonus = 0.20
+                detailTip = "Level horizon · Rule of 3rds"
+            } else if deg > 2.5 {
+                horizonBonus = -0.10
+                detailTip = "Level horizon · Tilt \(Int(deg.rounded()))°"
+            } else {
+                horizonBonus = 0.0
+                detailTip = "Rule of 3rds fallback"
+            }
+        } else {
+            horizonBonus = 0.0
+            detailTip = "Rule of 3rds fallback"
+        }
+
         return specs.map { x, y, w, baseScore, label in
-            let rect = CropGeometry.clampedNormalizedRect(
-                CGRect(x: x, y: y, width: w, height: 0),
-                containerAspect: containerAspect,
-                targetAspect: targetAspect
-            )
             let finalRect = CropGeometry.clampedNormalizedRect(
-                CGRect(x: x, y: y, width: rect.width, height: rect.height),
+                CGRect(x: x, y: y, width: w, height: 0),
                 containerAspect: containerAspect,
                 targetAspect: targetAspect
             )
             let lightBonus = lumaGrid.map { $0.regionMetrics(in: finalRect).contrast * 0.6 } ?? 0
             return CompositionCandidate(
                 rect: finalRect,
-                score: baseScore + lightBonus,
+                score: baseScore + lightBonus + horizonBonus,
                 kind: .landscape,
                 label: label,
-                detailTip: "Rule of 3rds fallback",
-                confidencePercent: 78
+                detailTip: detailTip,
+                confidencePercent: 0
             )
         }
     }
