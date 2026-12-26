@@ -356,16 +356,16 @@ public struct ContentView: View {
                         }
                     }
                 )
-                .padding(.horizontal, 18)
-                .padding(.top, 6)
-                .padding(.bottom, 10)
+                .padding(.horizontal, 14)
+                .padding(.top, 2)
+                .padding(.bottom, 4)
 
                 ZStack {
                     viewfinderSection
                         .anchorPreference(key: ViewfinderAnchorKey.self, value: .bounds) { $0 }
                 }
                 .aspectRatio(3.0 / 4.0, contentMode: .fit)
-                .padding(.horizontal, isGlowActive ? 22 : 10)
+                .padding(.horizontal, isGlowActive ? 22 : 0)
 
                 if isGlowActive {
                     GlowControlsBar(
@@ -379,8 +379,8 @@ public struct ContentView: View {
                     .padding(.top, 12)
                 } else {
                     guidanceLine
-                        .padding(.top, 10)
-                        .padding(.bottom, 6)
+                        .padding(.top, 6)
+                        .padding(.bottom, 2)
 
                     CameraToolDock(
                         palette: palette,
@@ -435,7 +435,7 @@ public struct ContentView: View {
                     }
                 )
                 .padding(.horizontal, 26)
-                .padding(.bottom, 18)
+                .padding(.bottom, 10)
             }
 
             if showLaunchSplash {
@@ -827,7 +827,7 @@ public struct ContentView: View {
         }
         .aspectRatio(framingState.aspect.ratio, contentMode: .fit)
         .background(Color(white: 0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .clipShape(RoundedRectangle(cornerRadius: isGlowActive ? 22 : 10, style: .continuous))
         .shadow(color: .black.opacity(themeMode == .cream ? 0.12 : 0.0), radius: 14, y: 6)
         .animation(.spring(response: 0.28, dampingFraction: 0.86), value: framingState.aspect)
     }
