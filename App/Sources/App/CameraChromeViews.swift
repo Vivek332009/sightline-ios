@@ -823,7 +823,7 @@ struct ZoomPillBar: View {
     private func scheduleDialCollapse() {
         collapseTask?.cancel()
         collapseTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(1100))
+            try? await Task.sleep(for: .milliseconds(650))
             guard !Task.isCancelled else { return }
             withAnimation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 0.85)) {
                 isDialExpanded = false
