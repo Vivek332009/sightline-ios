@@ -3,12 +3,14 @@ import CoreGraphics
 /// Supported aspect ratios for the interactive framing box and exported crop.
 public enum AspectPreset: String, CaseIterable, Sendable {
     case threeFour
+    case fourFive
     case oneOne
     case nineSixteen
 
     public var ratio: CGFloat {
         switch self {
         case .threeFour: return 3.0 / 4.0
+        case .fourFive: return 4.0 / 5.0
         case .oneOne: return 1.0
         case .nineSixteen: return 9.0 / 16.0
         }
@@ -17,6 +19,7 @@ public enum AspectPreset: String, CaseIterable, Sendable {
     public var label: String {
         switch self {
         case .threeFour: return "3:4"
+        case .fourFive: return "4:5"
         case .oneOne: return "1:1"
         case .nineSixteen: return "9:16"
         }

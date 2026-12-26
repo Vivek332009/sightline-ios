@@ -32,9 +32,9 @@ struct CameraTopBar: View {
     let palette: EditorialPalette
     let isGlowActive: Bool
     let autoShootEnabled: Bool
+    @Binding var showAspectPopover: Bool
     @Binding var showOptionsPopover: Bool
     let hasReferenceImage: Bool
-    let onCycleAspect: () -> Void
     let onFlipCamera: () -> Void
 
     private var barInk: Color {
@@ -63,18 +63,25 @@ struct CameraTopBar: View {
 
             HStack(spacing: 8) {
                 HStack(spacing: 4) {
-                    Button(action: onCycleAspect) {
+                    Button {
+                        withAnimation(.spring(response: 0.24, dampingFraction: 0.85)) {
+                            showAspectPopover.toggle()
+                        }
+                    } label: {
                         HStack(spacing: 4) {
                             Image(systemName: "rectangle.portrait")
                                 .font(.system(size: 11, weight: .regular))
                             Text(aspectLabel)
                                 .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
                                 .monospacedDigit()
+                            Image(systemName: showAspectPopover ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 8.5, weight: .bold))
+                                .foregroundStyle(barInk.opacity(0.65))
                         }
-                        .foregroundStyle(barInk)
+                        .foregroundStyle(showAspectPopover ? barOnAccent : barInk)
                         .padding(.horizontal, 9)
                         .padding(.vertical, 6)
-                        .background(barSurface, in: Capsule())
+                        .background(showAspectPopover ? barAccent : barSurface, in: Capsule())
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                     }
@@ -158,163 +165,339 @@ struct CameraTopBar: View {
     }
 }
 
-struct StudioOptionsPopoverOverlay: View {
-    @Binding var themeMode: StudioThemeMode
-    @Binding var showProHUD: Bool
-    @Binding var showGrid: Bool
-    @Binding var autoShootEnabled: Bool
-    @Binding var mirrorFrontCamera: Bool
-    let hasReferenceImage: Bool
-    let onClearReference: () -> Void
-    let onPickReference: () -> Void
+struct AspectRatioPopoverOverlay: View {
+    let selectedAspect: AspectPreset
+    let onSelect: (AspectPreset) -> Void
     let onDismiss: () -> Void
 
     private let frameYellow = EditorialPalette.frameYellow
     @State private var tapTick = 0
 
     var body: some View {
-        ZStack(alignment: .topTrailing) {
+        ZStack(alignment: .topLeading) {
             Button(action: onDismiss) {
                 Color.black.opacity(0.001)
                     .ignoresSafeArea()
             }
             .buttonStyle(.plain)
-            .accessibilityLabel("Dismiss Studio Options")
+            .accessibilityLabel("Dismiss Aspect Ratio")
 
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Text("STUDIO CONTROLS")
-                        .font(.system(size: 10, weight: .bold, design: .monospaced))
-                        .tracking(1.1)
-                        .foregroundStyle(.white.opacity(0.65))
-                    Spacer()
-                }
+            VStack(alignment: .leading, spacing: 6) {
+                Text("ASPECT RATIO")
+                    .font(.system(size: 10, weight: .bold, design: .monospaced))
+                    .tracking(1.0)
+                    .foregroundStyle(.white.opacity(0.55))
+                    .padding(.horizontal, 10)
+                    .padding(.top, 4)
+                    .padding(.bottom, 2)
 
-                // Segmented Theme Switcher
-                HStack(spacing: 4) {
-                    themeChip(title: "Obsidian", icon: "moon.fill", mode: .obsidian)
-                    themeChip(title: "Studio Cream", icon: "sun.max.fill", mode: .cream)
-                }
-                .padding(3)
-                .background(Color.white.opacity(0.08), in: Capsule())
-
-                // Colored Active Feature Tiles
-                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
-                    optionTile(
-                        title: "Pro HUD",
-                        icon: "gauge.with.dots.needle.bottom.50percent",
-                        isActive: showProHUD
-                    ) {
-                        showProHUD.toggle()
-                    }
-
-                    optionTile(
-                        title: "Gridlines",
-                        icon: "grid",
-                        isActive: showGrid
-                    ) {
-                        showGrid.toggle()
-                    }
-
-                    optionTile(
-                        title: "Auto-Shoot",
-                        icon: "bolt.badge.automatic",
-                        isActive: autoShootEnabled
-                    ) {
-                        autoShootEnabled.toggle()
-                    }
-
-                    optionTile(
-                        title: "Mirror Front",
-                        icon: "arrow.left.and.right.righttriangle.left.righttriangle.right",
-                        isActive: mirrorFrontCamera
-                    ) {
-                        mirrorFrontCamera.toggle()
-                    }
-
-                    optionTile(
-                        title: "Reference",
-                        icon: hasReferenceImage ? "photo.stack.fill" : "photo.stack",
-                        isActive: hasReferenceImage
-                    ) {
-                        if hasReferenceImage {
-                            onClearReference()
-                        } else {
-                            onDismiss()
-                            onPickReference()
+                ForEach(AspectPreset.allCases, id: \.self) { preset in
+                    let isSelected = preset == selectedAspect
+                    Button {
+                        tapTick += 1
+                        onSelect(preset)
+                        onDismiss()
+                    } label: {
+                        HStack(spacing: 10) {
+                            aspectIcon(for: preset, isSelected: isSelected)
+                            Text(preset.label)
+                                .font(.system(size: 14, weight: isSelected ? .bold : .medium, design: .monospaced))
+                                .foregroundStyle(.white)
+                            Text(subtitle(for: preset))
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.45))
+                            Spacer(minLength: 8)
+                            if isSelected {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 12, weight: .bold))
+                                    .foregroundStyle(frameYellow)
+                            }
                         }
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 9)
+                        .frame(minHeight: 40)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(isSelected ? Color.white.opacity(0.11) : Color.clear)
+                        )
+                        .contentShape(Rectangle())
                     }
-
-                    if hasReferenceImage {
-                        optionTile(
-                            title: "Change Ref",
-                            icon: "arrow.triangle.2.circlepath",
-                            isActive: false
-                        ) {
-                            onDismiss()
-                            onPickReference()
-                        }
-                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Aspect \(preset.label)")
+                    .accessibilityAddTraits(isSelected ? .isSelected : [])
                 }
             }
-            .padding(14)
-            .frame(width: 248)
-            .background(Color(white: 0.11).opacity(0.96), in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+            .padding(8)
+            .frame(width: 214)
+            .background(Color(white: 0.11).opacity(0.96), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .stroke(Color.white.opacity(0.14), lineWidth: 1)
             )
             .shadow(color: .black.opacity(0.45), radius: 20, y: 10)
             .padding(.top, 56)
-            .padding(.trailing, 18)
+            .padding(.leading, 18)
             .sensoryFeedback(.selection, trigger: tapTick)
         }
     }
 
-    private func themeChip(title: String, icon: String, mode: StudioThemeMode) -> some View {
+    private func subtitle(for preset: AspectPreset) -> String {
+        switch preset {
+        case .threeFour: return "Default"
+        case .fourFive: return "Portrait"
+        case .oneOne: return "Square"
+        case .nineSixteen: return "Reels"
+        }
+    }
+
+    private func aspectIcon(for preset: AspectPreset, isSelected: Bool) -> some View {
+        let size: CGSize = {
+            switch preset {
+            case .threeFour: return CGSize(width: 12, height: 16)
+            case .fourFive: return CGSize(width: 13, height: 16)
+            case .oneOne: return CGSize(width: 14, height: 14)
+            case .nineSixteen: return CGSize(width: 9, height: 16)
+            }
+        }()
+        return RoundedRectangle(cornerRadius: 2.5, style: .continuous)
+            .stroke(isSelected ? frameYellow : Color.white.opacity(0.72), lineWidth: 1.4)
+            .frame(width: size.width, height: size.height)
+            .frame(width: 18, height: 18)
+    }
+}
+
+enum RevealCaptionStyle: String, CaseIterable, Sendable {
+    case bold
+    case editorial
+    case mono
+
+    var title: String {
+        switch self {
+        case .bold: return "Bold"
+        case .editorial: return "Editorial"
+        case .mono: return "Mono"
+        }
+    }
+}
+
+struct SightlineSettingsSheet: View {
+    @Binding var themeMode: StudioThemeMode
+    @Binding var showProHUD: Bool
+    @Binding var showGrid: Bool
+    @Binding var autoShootEnabled: Bool
+    @Binding var mirrorFrontCamera: Bool
+    let supportsRAW: Bool
+    @Binding var preferRAWCapture: Bool
+    let hasReferenceImage: Bool
+    let onClearReference: () -> Void
+    let onPickReference: () -> Void
+    let onDismiss: () -> Void
+
+    @AppStorage("sightline.revealCaptionStyle") private var captionStyleRaw: String = RevealCaptionStyle.bold.rawValue
+    private let frameYellow = EditorialPalette.frameYellow
+    @State private var tapTick = 0
+
+    private var cardBG: Color { Color(white: 0.11) }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 22) {
+                    sectionHeader("CAMERA")
+                    VStack(spacing: 0) {
+                        toggleRow(title: "Gridlines", isOn: $showGrid)
+                        rowDivider
+                        toggleRow(title: "Pro HUD & Histogram", isOn: $showProHUD)
+                        rowDivider
+                        toggleRow(title: "Auto-Shoot on Lock", isOn: $autoShootEnabled)
+                        rowDivider
+                        toggleRow(title: "Mirror Front Camera", isOn: $mirrorFrontCamera)
+                        rowDivider
+                        referenceRow
+                    }
+                    .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    sectionHeader("REVEAL STORY CAPTION")
+                    HStack(spacing: 10) {
+                        ForEach(RevealCaptionStyle.allCases, id: \.self) { style in
+                            captionCard(style)
+                        }
+                    }
+                    .padding(12)
+                    .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    sectionHeader("CAPTURE & STUDIO")
+                    VStack(spacing: 0) {
+                        if supportsRAW {
+                            toggleRow(title: "Keep RAW Originals", isOn: $preferRAWCapture)
+                            rowDivider
+                        }
+                        HStack {
+                            Text("Appearance")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundStyle(.white)
+                            Spacer()
+                            HStack(spacing: 4) {
+                                themeChip(title: "Obsidian", mode: .obsidian)
+                                themeChip(title: "Cream", mode: .cream)
+                            }
+                            .padding(3)
+                            .background(Color.white.opacity(0.08), in: Capsule())
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                    }
+                    .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+
+                    sectionHeader("SIGHTLINE")
+                    VStack(spacing: 0) {
+                        infoRow(title: "Privacy", value: "100% On-Device")
+                        rowDivider
+                        infoRow(title: "License", value: "MIT Open Source")
+                        rowDivider
+                        infoRow(title: "Version", value: "1.0")
+                    }
+                    .background(cardBG, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                }
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 28)
+            }
+            .background(Color.black.ignoresSafeArea())
+            .navigationTitle("Settings")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(action: onDismiss) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.85))
+                            .frame(width: 32, height: 32)
+                            .background(Color.white.opacity(0.14), in: Circle())
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Circle())
+                    }
+                    .accessibilityLabel("Dismiss Studio Options")
+                }
+            }
+            .sensoryFeedback(.selection, trigger: tapTick)
+        }
+        .preferredColorScheme(.dark)
+    }
+
+    private func sectionHeader(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 11.5, weight: .semibold, design: .monospaced))
+            .tracking(0.8)
+            .foregroundStyle(.white.opacity(0.48))
+            .padding(.horizontal, 4)
+            .padding(.bottom, -12)
+    }
+
+    private var rowDivider: some View {
+        Divider()
+            .background(Color.white.opacity(0.08))
+            .padding(.leading, 16)
+    }
+
+    private func toggleRow(title: String, isOn: Binding<Bool>) -> some View {
+        Toggle(isOn: isOn) {
+            Text(title)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+        }
+        .tint(frameYellow)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+    }
+
+    private var referenceRow: some View {
+        HStack {
+            Text("Reference Overlay")
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+            Spacer()
+            if hasReferenceImage {
+                Button("Clear") {
+                    tapTick += 1
+                    onClearReference()
+                }
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(frameYellow)
+                .padding(.trailing, 8)
+            }
+            Button(hasReferenceImage ? "Change" : "Choose") {
+                tapTick += 1
+                onDismiss()
+                onPickReference()
+            }
+            .font(.system(size: 13, weight: .semibold))
+            .foregroundStyle(frameYellow)
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+    }
+
+    private func infoRow(title: String, value: String) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+            Spacer()
+            Text(value)
+                .font(.system(size: 14, weight: .regular))
+                .foregroundStyle(.white.opacity(0.48))
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 13)
+    }
+
+    private func captionCard(_ style: RevealCaptionStyle) -> some View {
+        let active = captionStyleRaw == style.rawValue
+        let previewFont: Font = {
+            switch style {
+            case .bold: return .system(size: 14, weight: .bold)
+            case .editorial: return .system(size: 14, weight: .semibold, design: .serif).italic()
+            case .mono: return .system(size: 13, weight: .bold, design: .monospaced)
+            }
+        }()
+
+        return Button {
+            tapTick += 1
+            captionStyleRaw = style.rawValue
+        } label: {
+            VStack(spacing: 6) {
+                Text("What I see")
+                    .font(previewFont)
+                    .foregroundStyle(active ? frameYellow : .white.opacity(0.88))
+                    .lineLimit(1)
+                Text(style.title)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.55))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .stroke(active ? frameYellow : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 1)
+            )
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func themeChip(title: String, mode: StudioThemeMode) -> some View {
         let active = themeMode == mode
         return Button {
             tapTick += 1
             themeMode = mode
         } label: {
-            HStack(spacing: 5) {
-                Image(systemName: icon)
-                    .font(.system(size: 10.5, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 11, weight: .bold))
-            }
-            .foregroundStyle(active ? .black : .white.opacity(0.78))
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 7)
-            .background(active ? frameYellow : Color.clear, in: Capsule())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func optionTile(title: String, icon: String, isActive: Bool, action: @escaping () -> Void) -> some View {
-        Button {
-            tapTick += 1
-            action()
-        } label: {
-            HStack(spacing: 7) {
-                Image(systemName: icon)
-                    .font(.system(size: 12.5, weight: .semibold))
-                Text(title)
-                    .font(.system(size: 11.5, weight: .bold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-            }
-            .foregroundStyle(isActive ? .black : .white.opacity(0.86))
-            .padding(.horizontal, 10)
-            .padding(.vertical, 10)
-            .background(
-                isActive ? frameYellow : Color.white.opacity(0.09),
-                in: RoundedRectangle(cornerRadius: 12, style: .continuous)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .stroke(isActive ? frameYellow.opacity(0.9) : Color.white.opacity(0.08), lineWidth: 1)
-            )
+            Text(title)
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(active ? .black : .white.opacity(0.75))
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(active ? frameYellow : Color.clear, in: Capsule())
         }
         .buttonStyle(.plain)
     }

@@ -36,6 +36,7 @@ public struct ContentView: View {
     @State private var halationEnabled = false
     @State private var showFilmPopover = false
     @State private var showOptionsPopover = false
+    @State private var showAspectPopover = false
 
     // Timer & Hands-Free Session
     @AppStorage("timerSeconds") private var timerSeconds = 0
@@ -331,12 +332,9 @@ public struct ContentView: View {
                     palette: palette,
                     isGlowActive: isGlowActive,
                     autoShootEnabled: autoShootEnabled,
+                    showAspectPopover: $showAspectPopover,
                     showOptionsPopover: $showOptionsPopover,
                     hasReferenceImage: referenceImage != nil,
-                    onCycleAspect: {
-                        framingState.setAspect(framingState.aspect.next)
-                        scanCache.invalidate()
-                    },
                     onFlipCamera: {
                         framingState.reset()
                         motionTracker.clearLockAnchor()
@@ -475,29 +473,43 @@ public struct ContentView: View {
                         }
                     )
                 }
-                if showOptionsPopover {
-                    StudioOptionsPopoverOverlay(
-                        themeMode: themeModeBinding,
-                        showProHUD: $showProHUD,
-                        showGrid: $showGrid,
-                        autoShootEnabled: $autoShootEnabled,
-                        mirrorFrontCamera: $mirrorFrontCamera,
-                        hasReferenceImage: referenceImage != nil,
-                        onClearReference: {
-                            referenceImage = nil
-                            referenceCutoutImage = nil
-                        },
-                        onPickReference: {
-                            showReferencePicker = true
+                if showAspectPopover {
+                    AspectRatioPopoverOverlay(
+                        selectedAspect: framingState.aspect,
+                        onSelect: { preset in
+                            framingState.setAspect(preset)
+                            scanCache.invalidate()
                         },
                         onDismiss: {
                             withAnimation(.easeOut(duration: 0.15)) {
-                                showOptionsPopover = false
+                                showAspectPopover = false
                             }
                         }
                     )
                 }
             }
+        }
+        .sheet(isPresented: $showOptionsPopover) {
+            SightlineSettingsSheet(
+                themeMode: themeModeBinding,
+                showProHUD: $showProHUD,
+                showGrid: $showGrid,
+                autoShootEnabled: $autoShootEnabled,
+                mirrorFrontCamera: $mirrorFrontCamera,
+                supportsRAW: cameraManager.supportsRAW,
+                preferRAWCapture: $cameraManager.preferRAWCapture,
+                hasReferenceImage: referenceImage != nil,
+                onClearReference: {
+                    referenceImage = nil
+                    referenceCutoutImage = nil
+                },
+                onPickReference: {
+                    showReferencePicker = true
+                },
+                onDismiss: {
+                    showOptionsPopover = false
+                }
+            )
         }
         .overlayPreferenceValue(ViewfinderAnchorKey.self) { vfAnchor in
             GeometryReader { proxy in

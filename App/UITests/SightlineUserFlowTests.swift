@@ -27,14 +27,15 @@ final class SightlineUserFlowTests: XCTestCase {
         let aspectButton = app.buttons["aspect_ratio_button"]
         XCTAssertTrue(aspectButton.waitForExistence(timeout: 6), "Main camera bar should appear after launch splash")
 
-        // 1. Cycle Aspect Ratio and verify state changes each tap (3:4 -> 1:1 -> 9:16 -> 3:4)
+        // 1. Open Aspect Ratio popover and select 4:5 -> 1:1 -> 9:16 -> 3:4
         XCTAssertEqual(aspectButton.value as? String, "3:4")
-        aspectButton.tap()
-        XCTAssertEqual(aspectButton.value as? String, "1:1")
-        aspectButton.tap()
-        XCTAssertEqual(aspectButton.value as? String, "9:16")
-        aspectButton.tap()
-        XCTAssertEqual(aspectButton.value as? String, "3:4")
+        for label in ["4:5", "1:1", "9:16", "3:4"] {
+            aspectButton.tap()
+            let option = app.buttons["Aspect \(label)"]
+            XCTAssertTrue(option.waitForExistence(timeout: 2))
+            option.tap()
+            XCTAssertEqual(aspectButton.value as? String, label)
+        }
 
         // 2. Toggle Timer and Photo Count independently
         let timerButton = app.buttons["timer_session_button"]
@@ -100,19 +101,19 @@ final class SightlineUserFlowTests: XCTestCase {
         doneButton.tap()
         waitUntilNonExistent(doneButton, timeout: 3)
 
-        // 6. Open Studio Controls popover, toggle Pro HUD, dismiss, and verify AUTO telemetry pill
+        // 6. Open Sightline Settings sheet, toggle Pro HUD, dismiss, and verify AUTO telemetry pill
         let optionsMenu = app.buttons["camera_options_menu"]
         waitUntilHittable(optionsMenu, timeout: 4)
         optionsMenu.tap()
-        let studioTitle = app.staticTexts["STUDIO CONTROLS"]
-        XCTAssertTrue(studioTitle.waitForExistence(timeout: 3))
-        let proHudButton = app.buttons["Pro HUD"]
-        XCTAssertTrue(proHudButton.waitForExistence(timeout: 2))
-        proHudButton.tap()
+        let settingsTitle = app.navigationBars["Settings"]
+        XCTAssertTrue(settingsTitle.waitForExistence(timeout: 3))
+        let proHudSwitch = app.switches["Pro HUD & Histogram"]
+        XCTAssertTrue(proHudSwitch.waitForExistence(timeout: 2))
+        proHudSwitch.tap()
         let dismissOptions = app.buttons["Dismiss Studio Options"]
         XCTAssertTrue(dismissOptions.waitForExistence(timeout: 2))
         dismissOptions.tap()
-        waitUntilNonExistent(studioTitle, timeout: 3)
+        waitUntilNonExistent(settingsTitle, timeout: 3)
         let proAutoButton = app.buttons["AUTO"]
         XCTAssertTrue(proAutoButton.waitForExistence(timeout: 2))
         XCTAssertTrue(aspectButton.waitForExistence(timeout: 3))
