@@ -1,46 +1,63 @@
-# Sightline
+<h1 align="center">Sightline</h1>
 
-Free, open-source native iOS 18+ camera & framing app for iPhone (built for **iPhone 17** and compatible with any iOS 18+ iPhone).
+<p align="center">
+  <strong>On-device AI camera &amp; film studio for iPhone — built with Swift 6, Metal, AVFoundation &amp; Apple Vision.</strong>
+</p>
 
-## Features
-- **True `0.5x`–`8x` Multi-Lens Camera:** Discovers triple/dual-wide virtual cameras (`AVFoundation`) and maps `.5x` ultra-wide through `8x` safely based on device capabilities.
-- **Lock-on-Release Yellow Framing Box:** Drag anywhere on the `3:4` viewfinder to frame an off-center or centered shot; lifting your finger triggers a haptic tick and smoothly zooms the live Metal preview onto that exact crop.
-- **Offline `✨` AI Scene Scan:** Uses Apple's built-in **Vision** detectors (faces, humans, animals, horizon, attention saliency, and objectness saliency) with rule-of-thirds scoring to find up to 3 curated crops inside wide scenes, auto-invalidating when you rotate `> 6°`.
-- **12 Live Metal Film Looks (`Clean` + 11 Studio 3D `.cube` LUTs):** `Clean`, `Warm Gold`, `Cine Cool`, `Soft Pastel`, `B&W Classic`, `Portra 400`, `Kodachrome 64`, `CineStill 800T`, `Tokyo Night`, `Velvia 50`, `Matte Fade`, and `Noir HP5` plus **Grain** and **Halation** toggles.
-- **Camera Roll Photo Import & Darkroom:** Re-frame, compare before/after, and scan existing photos from your Photos library without overwriting originals.
+<p align="center">
+  <a href="https://github.com/Vivek332009/sightline-ios/actions/workflows/ci.yml"><img src="https://github.com/Vivek332009/sightline-ios/actions/workflows/ci.yml/badge.svg" alt="Sightline CI"></a>
+  <img src="https://img.shields.io/badge/Swift-6.0-F05138?style=flat&logo=swift&logoColor=white" alt="Swift 6.0">
+  <img src="https://img.shields.io/badge/iOS-18%2B-000000?style=flat&logo=apple&logoColor=white" alt="iOS 18+">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue.svg?style=flat" alt="MIT License"></a>
+</p>
+
+<p align="center">
+  <a href="#notable-features">Features</a> •
+  <a href="#installation">Installation</a> •
+  <a href="#testing--verification">Testing</a> •
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
 ---
 
-## How to Download & Install (Free, iOS 18+)
+## Notable Features
 
-### Option 1: Directly on iPhone (Using SideStore or AltStore)
-> **Note:** SideStore and AltStore are **not** on the Apple App Store. Install SideStore/AltStore **once** from their official website using a Mac or Windows PC; after that, you can install and refresh Sightline directly on your iPhone without a computer.
+- ✨ **On-Device Vision AI Framing:** Scans faces, people, animals, horizon tilt, and saliency locally with adaptive Rule-of-Thirds suggestions and directional coaching.
+- 🟨 **Lock-on-Release Yellow Box:** Drag anywhere on the viewfinder to frame a shot; release to lock and smoothly zoom the live Metal preview onto that crop.
+- 🎡 **Curved Logarithmic Zoom Dial (`0.5×–8.0×`):** Clean `.5x / 1x / 2x` pills at rest with an interactive Apple Camera-style arc wheel on slide.
+- 🎞️ **12 Display P3 Film Looks:** `Clean` + 11 custom 17×17×17 `.cube` 3D LUTs (*Portra 400, Kodachrome 64, CineStill 800T, Tokyo Night, Velvia 50, Matte Fade, Noir HP5, Warm Gold, Cine Cool, Soft Pastel, B&W Classic*) plus **Grain** and **Halation**.
+- 🎛️ **Pro Camera HUD & Darkroom:** Live luma histogram, manual ISO & shutter stops, AE/AF lock, Glow fill light, `3:4 / 4:5 / 1:1 / 9:16` aspect ratios, Bayer/ProRAW, and non-destructive before/after Darkroom editing.
+- 🔒 **100% Private & Offline:** Zero accounts, zero tracking, zero subscriptions.
 
-1. **One-time setup:** Follow the guide at **[sidestore.io](https://sidestore.io/)** (recommended) or **[altstore.io](https://altstore.io/)** to install SideStore/AltStore on your iPhone.
-2. **One-tap download:** Tap **[Download Sightline.ipa](https://github.com/Vivek332009/sightline-ios/releases/latest/download/Sightline.ipa)** on your iPhone in Safari.
-3. **Install:** Open the **Files** app → tap `Sightline.ipa` → Share → open in **SideStore** (or **AltStore**).
-4. **Trust & Open:** Go to **Settings → General → VPN & Device Management**, trust your Apple ID, and launch **Sightline**.
+---
 
-### Option 2: From Mac using Xcode (For Developers)
+## Installation
 
-1. **Install Xcode 16+** from the Mac App Store and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
-2. **Clone & Generate `Sightline.xcodeproj`:**
+### Build & Run from Source (Mac + Xcode 16+)
+
+1. Install **Xcode 16+** from the Mac App Store and [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+   ```bash
+   brew install xcodegen
+   ```
+2. Clone the repository and generate `Sightline.xcodeproj`:
    ```bash
    git clone https://github.com/Vivek332009/sightline-ios.git
    cd sightline-ios
    ./setup_xcode.sh
    open Sightline.xcodeproj
    ```
-3. **Sign & Run:**
-   - Select the **Sightline** target → **Signing & Capabilities** → pick your free Apple ID **Personal Team**.
-   - Connect your **iPhone** via USB (or Wi-Fi debugging), trust your developer certificate in **Settings → General → VPN & Device Management**, and press **Cmd + R**.
-4. **Quick Launch via iPhone Action Button:**
-   - Open **Settings → Action Button → Shortcut → Open App → Sightline**.
+3. In Xcode:
+   - Select the **Sightline** target → **Signing & Capabilities** → choose your free Apple ID **Personal Team**.
+   - Connect your **iPhone** via USB (or Wi-Fi debugging) and press **Cmd + R**.
+   - On your iPhone: **Settings → General → VPN & Device Management** → **Trust** your Apple ID.
+
+> **iPhone-only `.ipa` (SideStore / AltStore):** Pre-built `.ipa` releases will be published under [GitHub Releases](https://github.com/Vivek332009/sightline-ios/releases) starting with `v1.0.0`.
 
 ---
 
-## Running Core Unit Tests & Full Verification (Swift 6)
-All geometry, zoom math, Vision composition scoring, and CoreImage `.cube` LUT pipeline logic live in `Packages/VivekcamCore` and run directly with SwiftPM:
+## Testing & Verification
+
+All geometry, zoom math, Vision composition scoring, pending clip recovery, and Core Image `.cube` LUT logic live in `Packages/VivekcamCore`:
 
 ```bash
 ./scripts/check_all.sh
@@ -52,5 +69,8 @@ Or run only the SwiftPM core suite:
 swift test --package-path Packages/VivekcamCore
 ```
 
+---
+
 ## License
+
 Released under the [MIT License](LICENSE). Contributions welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
