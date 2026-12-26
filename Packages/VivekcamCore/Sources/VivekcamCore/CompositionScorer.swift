@@ -171,7 +171,7 @@ public struct CompositionScorer: Sendable {
         guard maxCount > 0 else { return [] }
 
         var rawPool: [CompositionCandidate] = []
-        let detailScales: [CGFloat] = [0.24, 0.34, 0.48]
+        let detailScales: [CGFloat] = [0.30, 0.48, 0.70]
 
         for (index, region) in regions.enumerated() {
             let priorityBonus = max(0, 0.25 - Double(index) * 0.04) * region.weight
@@ -179,14 +179,14 @@ public struct CompositionScorer: Sendable {
             let subjectCenter = CGPoint(x: box.midX, y: box.midY)
             let anchors = (region.kind == .portrait || region.kind == .person) ? portraitAnchors : thirdAnchors
             let scales: [CGFloat] = region.kind == .portrait
-                ? [0.30, 0.42, 0.56]
+                ? [0.34, 0.50, 0.68]
                 : detailScales
 
-            let paddingMultiplier: CGFloat = region.kind == .portrait ? 2.8 : 2.2
+            let paddingMultiplier: CGFloat = region.kind == .portrait ? 2.8 : 2.3
             var seenTargetWidths: [CGFloat] = []
 
             for scale in scales {
-                let targetWidth = max(scale, min(0.68, max(box.width * paddingMultiplier, box.height * 1.8)))
+                let targetWidth = max(scale, min(0.76, max(box.width * paddingMultiplier, box.height * 1.8)))
                 if seenTargetWidths.contains(where: { abs($0 - targetWidth) < 0.0001 }) {
                     continue
                 }
@@ -362,8 +362,19 @@ public struct CompositionScorer: Sendable {
             }
         }
 
-        // Slight preference for tighter discovery crops
-        let discoveryBonus = max(0, 0.55 - Double(rect.width)) * 0.55
+        // Adaptive framing fit: match crop width to subject size & scene type instead of forcing a fixed tight zoom
+        let idealWidth: Double
+        switch primary.kind {
+        case .landscape:
+            idealWidth = 0.70
+        case .person:
+            idealWidth = min(0.72, max(0.46, Double(primary.rect.width) * 2.4))
+        case .portrait, .animal:
+            idealWidth = min(0.70, max(0.36, max(Double(primary.rect.width) * 2.8, Double(primary.rect.height) * 2.0)))
+        case .detail:
+            idealWidth = min(0.68, max(0.34, Double(primary.rect.width) * 2.2))
+        }
+        let subjectFitBonus = max(0.0, 0.36 - abs(Double(rect.width) - idealWidth) * 1.1)
 
         let totalScore = containsPrimary * 2.0
             + thirdScore * 0.95
@@ -371,7 +382,7 @@ public struct CompositionScorer: Sendable {
             + lightScore
             + semanticBonus
             + horizonBonus
-            + discoveryBonus
+            + subjectFitBonus
             + priorityBonus
             - edgeClipPenalty
 
