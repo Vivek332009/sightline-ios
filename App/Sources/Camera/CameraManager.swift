@@ -1328,11 +1328,16 @@ public final class CameraManager {
         sessionQueue.async {
             let angle: CGFloat = {
                 if let coordinator {
+                    #if compiler(>=6.3)
                     if #available(iOS 27.0, *) {
                         return coordinator.videoRotationAngleRelative(toDeviceOrientation: videoOrientation)
                     } else {
                         return coordinator.videoRotationAngleForHorizonLevelCapture
                     }
+                    #else
+                    _ = videoOrientation
+                    return coordinator.videoRotationAngleForHorizonLevelCapture
+                    #endif
                 }
                 switch orientation {
                 case .landscapeLeft: return isFront ? 180 : 0
@@ -1822,12 +1827,17 @@ public final class CameraManager {
 
             let rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
             let portraitAngle: CGFloat
+            #if compiler(>=6.3)
             if #available(iOS 27.0, *) {
                 portraitAngle = rotationCoordinator.videoRotationAngleRelative(toDeviceOrientation: .portrait)
             } else {
                 let horizonAngle = rotationCoordinator.videoRotationAngleForHorizonLevelCapture
                 portraitAngle = (horizonAngle == 0 || horizonAngle == 90 || horizonAngle == 180 || horizonAngle == 270) ? horizonAngle : 90
             }
+            #else
+            let horizonAngle = rotationCoordinator.videoRotationAngleForHorizonLevelCapture
+            portraitAngle = (horizonAngle == 0 || horizonAngle == 90 || horizonAngle == 180 || horizonAngle == 270) ? horizonAngle : 90
+            #endif
 
             do {
                 let input = try AVCaptureDeviceInput(device: device)
