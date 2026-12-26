@@ -609,21 +609,22 @@ struct ZoomPillBar: View {
     }
 
     var body: some View {
-        let presets = ZoomMath.availablePresets(for: capabilities)
+        let allPresets = ZoomMath.availablePresets(for: capabilities)
+        let pillPresets = allPresets.filter { $0.rawValue <= 2.01 }
         let currentZoom = zoomedTarget ?? activeDisplayZoom
-        let isCustomZoom = zoomedTarget != nil || !presets.contains(where: { abs($0.rawValue - currentZoom) < 0.06 })
+        let isCustomZoom = zoomedTarget != nil || !pillPresets.contains(where: { abs($0.rawValue - currentZoom) < 0.06 })
         let liveSlotPreset: ZoomPreset? = {
             guard isCustomZoom else { return nil }
-            return presets.last(where: { $0.rawValue <= currentZoom + 0.05 }) ?? presets.first
+            return pillPresets.last(where: { $0.rawValue <= currentZoom + 0.05 }) ?? pillPresets.first
         }()
 
         ZStack(alignment: .bottom) {
             if isDialExpanded {
-                arcZoomDialOverlay(currentZoom: currentZoom, presets: presets)
+                arcZoomDialOverlay(currentZoom: currentZoom, presets: allPresets)
                     .transition(reduceMotion ? .opacity : .scale(scale: 0.88, anchor: .bottom).combined(with: .opacity))
             } else {
                 HStack(spacing: 0) {
-                    ForEach(presets) { preset in
+                    ForEach(pillPresets) { preset in
                         let isLiveSlot = (preset == liveSlotPreset) && isCustomZoom
                         let isSelected = isLiveSlot || (!isCustomZoom && activeZoom == preset)
                         let labelText: String = {
