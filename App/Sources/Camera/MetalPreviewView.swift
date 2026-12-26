@@ -67,6 +67,9 @@ public struct MetalPreviewView: UIViewRepresentable {
         mtkView.enableSetNeedsDisplay = false
         mtkView.preferredFramesPerSecond = preferredFPS
         mtkView.contentMode = .scaleAspectFill
+        if let metalLayer = mtkView.layer as? CAMetalLayer {
+            metalLayer.colorspace = context.coordinator.displayColorSpace
+        }
         mtkView.delegate = context.coordinator
         return mtkView
     }
@@ -89,7 +92,7 @@ public struct MetalPreviewView: UIViewRepresentable {
         fileprivate let config = PreviewRenderConfig()
         private let commandQueue: MTLCommandQueue?
         private let ciContext: CIContext?
-        private let displayColorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+        fileprivate let displayColorSpace = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
         private let cameraManager: CameraManager
         private let pipeline = FilmLookPipeline.shared
         private var currentCropRect = CGRect(x: 0, y: 0, width: 1, height: 1)
@@ -105,9 +108,10 @@ public struct MetalPreviewView: UIViewRepresentable {
             self.commandQueue = mtlDevice?.makeCommandQueue()
             if let mtlDevice {
                 let p3 = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
+                let linearP3 = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3) ?? p3
                 self.ciContext = CIContext(mtlDevice: mtlDevice, options: [
                     .cacheIntermediates: false,
-                    .workingColorSpace: p3,
+                    .workingColorSpace: linearP3,
                     .outputColorSpace: p3
                 ])
             } else {

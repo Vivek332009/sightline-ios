@@ -178,7 +178,7 @@ struct FilmLookPipelineTests {
     }
 
     @Test func testSharedPipelineAndContextExposeDisplayP3() {
-        #expect(FilmLookPipeline.sharedContext.workingColorSpace?.name == CGColorSpace.displayP3)
+        #expect(FilmLookPipeline.sharedContext.workingColorSpace?.name == CGColorSpace.extendedLinearDisplayP3)
         let base = CIImage(color: CIColor(red: 0.5, green: 0.5, blue: 0.5, alpha: 1))
             .cropped(to: CGRect(x: 0, y: 0, width: 20, height: 20))
         let out = FilmLookPipeline.shared.apply(

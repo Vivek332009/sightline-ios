@@ -1818,6 +1818,7 @@ public final class CameraManager {
                 captureSession.removeOutput(existingOutput)
             }
             captureSession.sessionPreset = .photo
+            captureSession.automaticallyConfiguresCaptureDeviceForWideColor = true
 
             let rotationCoordinator = AVCaptureDevice.RotationCoordinator(device: device, previewLayer: nil)
             let portraitAngle: CGFloat
