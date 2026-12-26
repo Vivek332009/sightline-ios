@@ -44,7 +44,7 @@ public struct FilmAdjustments: Equatable, Sendable {
 /// Applies framing crop, `.cube` film LUTs, tonal adjustments, film grain, and highlight halation.
 public struct FilmLookPipeline: Sendable {
     private let luts: [FilmPreset: CubeLUTData]
-    public static let sharedContext: CIContext = {
+    public nonisolated(unsafe) static let sharedContext: CIContext = {
         let p3 = CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
         let linearP3 = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3) ?? p3
         return CIContext(options: [

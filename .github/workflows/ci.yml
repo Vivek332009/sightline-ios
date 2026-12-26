@@ -36,6 +36,10 @@ jobs:
       - name: Build & Static Analyze iOS App (if App/Sources present)
         run: |
           if [ -d "App/Sources" ]; then
+            if ! command -v xcodegen >/dev/null 2>&1; then
+              brew install xcodegen
+            fi
+            xcodegen generate
             xcodebuild -project Sightline.xcodeproj -scheme Sightline -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO clean analyze build
           else
             echo "Skipping iOS app build until App/Sources is pushed."
