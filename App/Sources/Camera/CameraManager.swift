@@ -1252,22 +1252,24 @@ public final class CameraManager {
             while !Task.isCancelled {
                 guard let self else { break }
                 if self.telemetryEnabled, let device = self.activeDevice {
-                    let nextISO = Int(device.iso.rounded())
-                    if self.liveISO != nextISO {
-                        self.liveISO = nextISO
-                    }
-                    let secs = CMTimeGetSeconds(device.exposureDuration)
-                    if secs.isFinite && secs > 0 {
-                        self.liveShutterSeconds = secs
-                        let nextShutter: String
-                        if secs >= 0.5 {
-                            nextShutter = String(format: "%.1fs", secs)
-                        } else {
-                            let denom = max(1, Int((1.0 / secs).rounded()))
-                            nextShutter = "1/\(denom)s"
+                    if !self.isManualExposureActive || self.supportsManualExposure {
+                        let nextISO = Int(device.iso.rounded())
+                        if self.liveISO != nextISO {
+                            self.liveISO = nextISO
                         }
-                        if self.liveShutterText != nextShutter {
-                            self.liveShutterText = nextShutter
+                        let secs = CMTimeGetSeconds(device.exposureDuration)
+                        if secs.isFinite && secs > 0 {
+                            self.liveShutterSeconds = secs
+                            let nextShutter: String
+                            if secs >= 0.5 {
+                                nextShutter = String(format: "%.1fs", secs)
+                            } else {
+                                let denom = max(1, Int((1.0 / secs).rounded()))
+                                nextShutter = "1/\(denom)s"
+                            }
+                            if self.liveShutterText != nextShutter {
+                                self.liveShutterText = nextShutter
+                            }
                         }
                     }
                     if self.pendingExposureUpdates == 0 {
@@ -1436,19 +1438,31 @@ public final class CameraManager {
 
     public func setManualExposure(iso: Float?, shutterSeconds: Double?) {
         guard let device = activeDevice else { return }
-        guard device.isExposureModeSupported(.custom) else {
-            isManualExposureActive = false
-            errorMessage = "Manual ISO/Shutter isn't supported in multi-lens mode. Tap viewfinder and drag sun for EV."
-            return
-        }
-        let clampedISO = min(max(iso ?? Float(liveISO), minSupportedISO), maxSupportedISO)
-        let clampedSecs = min(max(shutterSeconds ?? liveShutterSeconds, minSupportedShutterSeconds), maxSupportedShutterSeconds)
+        let prevISO = max(Float(liveISO), 1.0)
+        let prevSecs = max(liveShutterSeconds, 0.0001)
+        let clampedISO = min(max(iso ?? prevISO, minSupportedISO), maxSupportedISO)
+        let clampedSecs = min(max(shutterSeconds ?? prevSecs, minSupportedShutterSeconds), maxSupportedShutterSeconds)
+
         liveISO = Int(clampedISO.rounded())
         liveShutterSeconds = clampedSecs
         liveShutterText = clampedSecs >= 0.5
             ? String(format: "%.1fs", clampedSecs)
             : "1/\(max(1, Int((1.0 / clampedSecs).rounded())))s"
         isManualExposureActive = true
+
+        if !device.isExposureModeSupported(.custom) {
+            // Virtual multi-lens cameras don't support `.custom` exposure; map stop delta to EV bias cleanly.
+            var deltaEV: Float = 0
+            if let iso {
+                deltaEV += Float(log2(Double(max(iso, 1.0) / prevISO)))
+            }
+            if let shutterSeconds {
+                deltaEV += Float(log2(max(shutterSeconds, 0.0001) / prevSecs))
+            }
+            setExposureBias(liveExposureBias + deltaEV)
+            return
+        }
+
         isAEAFLocked = true
         pendingExposureUpdates += 1
         sessionQueue.async { [weak self] in
