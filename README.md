@@ -12,10 +12,23 @@
 </p>
 
 <p align="center">
+  <a href="#screenshots">Screenshots</a> •
   <a href="#notable-features">Features</a> •
   <a href="#installation">Installation</a> •
   <a href="#testing--verification">Testing</a> •
   <a href="CONTRIBUTING.md">Contributing</a>
+</p>
+
+---
+
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/camera-hud.jpg" width="260" alt="Sightline Camera Viewfinder and Pro HUD" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/darkroom-gallery.jpg" width="260" alt="Sightline Gallery and Darkroom" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/settings.jpg" width="260" alt="Sightline Settings" />
 </p>
 
 ---
