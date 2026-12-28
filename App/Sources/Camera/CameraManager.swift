@@ -815,8 +815,8 @@ public final class CameraManager {
         minFactor: 1.0,
         maxFactor: 10.0
     )
-    public private(set) var activeZoom: ZoomPreset = .zeroPointFive
-    public private(set) var activeDisplayZoom: CGFloat = 0.5
+    public private(set) var activeZoom: ZoomPreset = .one
+    public private(set) var activeDisplayZoom: CGFloat = 1.0
     public private(set) var cameraPosition: AVCaptureDevice.Position = .back
     public var flashMode: AVCaptureDevice.FlashMode = .off
     public var isContinuousTorchOn: Bool = false {
@@ -1974,7 +1974,7 @@ public final class CameraManager {
                     maxFactor: device.maxAvailableVideoZoomFactor
                 )
 
-                let initialZoom: ZoomPreset = caps.hasUltraWide ? .zeroPointFive : .one
+                let initialZoom: ZoomPreset = .one
                 var appliedDisplayZoom = ZoomMath.displayZoom(
                     for: ZoomMath.rawVideoZoomFactor(for: initialZoom.rawValue, capabilities: caps),
                     capabilities: caps
