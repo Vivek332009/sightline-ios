@@ -75,11 +75,12 @@ public struct ZoomMath: Sendable {
         }
     }
 
-    /// Computes the target display zoom (clamped to `0.5x...8.0x`, and further bounded by `capabilities` when provided) required to fill the viewfinder with a framed box.
+    /// Computes the target display zoom (clamped to `0.5x...maxDisplayZoom`, and further bounded by `capabilities` when provided) required to fill the viewfinder with a framed box.
     public static func targetDisplayZoom(
         forNormalizedBoxWidth boxWidth: CGFloat,
         baseDisplayZoom: CGFloat,
-        capabilities: ZoomDeviceCapabilities? = nil
+        capabilities: ZoomDeviceCapabilities? = nil,
+        maxDisplayZoom: CGFloat = 8.0
     ) -> CGFloat {
         let safeWidth = max(boxWidth, 0.06)
         let rawTarget = baseDisplayZoom / safeWidth
@@ -87,10 +88,10 @@ public struct ZoomMath: Sendable {
         let maxZoom: CGFloat
         if let capabilities {
             minZoom = max(0.5, capabilities.minFactor / capabilities.oneXBaseFactor)
-            maxZoom = max(minZoom, min(8.0, capabilities.maxFactor / capabilities.oneXBaseFactor))
+            maxZoom = max(minZoom, min(maxDisplayZoom, capabilities.maxFactor / capabilities.oneXBaseFactor))
         } else {
             minZoom = 0.5
-            maxZoom = 8.0
+            maxZoom = max(minZoom, maxDisplayZoom)
         }
         return min(max(rawTarget, minZoom), maxZoom)
     }

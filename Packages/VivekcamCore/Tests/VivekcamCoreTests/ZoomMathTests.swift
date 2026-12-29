@@ -61,4 +61,16 @@ struct ZoomMathTests {
         )
         #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.05, baseDisplayZoom: 1.0, capabilities: triple) == 8.0)
     }
+
+    @Test func testTargetDisplayZoomRespectsScanSceneTwoXCap() {
+        let triple = ZoomDeviceCapabilities(
+            hasUltraWide: true,
+            switchOverFactors: [2.0, 6.0],
+            minFactor: 1.0,
+            maxFactor: 30.0
+        )
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.1, baseDisplayZoom: 1.0, maxDisplayZoom: 2.0) == 2.0)
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.1, baseDisplayZoom: 1.0, capabilities: triple, maxDisplayZoom: 2.0) == 2.0)
+        #expect(ZoomMath.targetDisplayZoom(forNormalizedBoxWidth: 0.8, baseDisplayZoom: 1.0, capabilities: triple, maxDisplayZoom: 2.0) == 1.25)
+    }
 }

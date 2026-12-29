@@ -1029,7 +1029,9 @@ public struct ContentView: View {
     private func enterZoomedState(for rect: CGRect) {
         let targetZoom = ZoomMath.targetDisplayZoom(
             forNormalizedBoxWidth: rect.width,
-            baseDisplayZoom: lockBaseZoom
+            baseDisplayZoom: lockBaseZoom,
+            capabilities: cameraManager.capabilities,
+            maxDisplayZoom: 2.0
         )
         lastLockedRectForReveal = rect
         Task { @MainActor in
