@@ -66,7 +66,11 @@
    - Connect your **iPhone** via USB (or Wi-Fi debugging) and press **Cmd + R**.
    - On your iPhone: **Settings → General → VPN & Device Management** → **Trust** your Apple ID.
 
-> **iPhone-only `.ipa` (SideStore / AltStore):** Pre-built `.ipa` releases will be published under [GitHub Releases](https://github.com/Vivek332009/sightline-ios/releases) starting with `v1.0.0`.
+### Install `.ipa` on iPhone (SideStore / AltStore)
+
+1. Download **[Sightline-v1.0.0-unsigned.ipa](https://github.com/Vivek332009/sightline-ios/releases/download/v1.0.0/Sightline-v1.0.0-unsigned.ipa)** on your iPhone (or browse [GitHub Releases](https://github.com/Vivek332009/sightline-ios/releases)).
+2. Open **SideStore** or **AltStore** on your iPhone → **My Apps** → **`+`** → select the downloaded `.ipa` file.
+3. SideStore/AltStore will sign it with your Apple ID and install **Sightline** onto your Home Screen.
 
 ---
 
