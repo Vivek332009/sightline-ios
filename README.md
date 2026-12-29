@@ -24,11 +24,13 @@
 ## Screenshots
 
 <p align="center">
-  <img src="docs/screenshots/camera-hud.jpg" width="260" alt="Sightline Camera Viewfinder and Pro HUD" />
+  <img src="docs/screenshots/sightline-demo.gif" width="240" alt="Sightline Live Demo" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/darkroom-gallery.jpg" width="260" alt="Sightline Gallery and Darkroom" />
+  <img src="docs/screenshots/camera-hud.jpg" width="220" alt="Sightline Camera Viewfinder and Pro HUD" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/settings.jpg" width="260" alt="Sightline Settings" />
+  <img src="docs/screenshots/darkroom-gallery.jpg" width="220" alt="Sightline Gallery and Darkroom" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/settings.jpg" width="220" alt="Sightline Settings" />
 </p>
 
 ---
