@@ -587,7 +587,7 @@ public struct ContentView: View {
                         GridOverlayView()
                     }
 
-                    if framingState.phase == .idle || framingState.phase.lockedRect != nil {
+                    if countdownRemaining == nil && (framingState.phase == .idle || framingState.phase.lockedRect != nil) {
                         HorizonLevelContainer(motionTracker: motionTracker)
                     }
 
